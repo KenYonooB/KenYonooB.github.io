@@ -38,6 +38,9 @@ gem "duktape"
 # Required for `jekyll serve` in Ruby 3
 gem "webrick"
 
+# Liquid 4 requires BigDecimal when building with Ruby 3.4.
+gem "bigdecimal"
+
 # Uncomment when using the `--lsi` option for `jekyll build`
 # gem "classifier-reborn"
 
