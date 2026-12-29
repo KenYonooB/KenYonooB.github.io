@@ -3,416 +3,14 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#0a0a0b" />
+<meta name="theme-color" content="#070f1b" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<title>LiteKit · 个人数字实验室与效率作品集</title>
-<meta name="description" content="捕捉日常高频痛点，构建免登录、纯本地运行的极简效率工具集与产品造物复盘。" />
-<style>html,body{background-color:#0a0a0b;color:#f1f8fa;color-scheme:dark}</style>
+<title>LiteKit · 日常工具箱</title>
+<meta name="description" content="整理文本、制作文字卡片、给图片加水印和专注计时。打开浏览器就能用，无需登录。" />
 <link rel="stylesheet" href="./assets/css/site-glass.css" />
 <link rel="stylesheet" href="./assets/css/tools-suite.css" />
-<style>
-  /* ===================== 1. 设计令牌 ===================== */
-  :root{
-    --bg:var(--site-glass-strong); --bg-soft:rgba(213,240,252,.08);
-    --bg-sunken:rgba(5,15,23,.22); --surface:var(--site-glass);
-    --ink:var(--site-text); --ink-2:#e0edf1; --ink-3:#d2e2e9; --ink-4:var(--site-muted);
-    --line:var(--site-edge); --line-2:rgba(216,240,255,.35);
-    --accent:#3157b6; --accent-hover:#25499e; --accent-ink:var(--site-link);
-    --accent-soft:rgba(73,110,192,.16); --accent-line:rgba(150,190,255,.42);
-    --ok-bg:rgba(37,119,77,.16); --ok-line:rgba(128,226,174,.40); --ok-ink:#a9f1c3; --ok-dot:#72e3a4;
-    --do-bg:var(--accent-soft); --do-line:var(--accent-line); --do-ink:#c6dfff; --do-dot:#9bb7ff;
-    --pd-bg:rgba(163,105,19,.15); --pd-line:rgba(242,193,103,.40); --pd-ink:#ffe0a1; --pd-dot:#f1be6f;
-    --df-bg:var(--bg-soft); --df-line:var(--line); --df-ink:var(--ink-3); --df-dot:#becbd9;
-    --wn-bg:rgba(177,65,61,.15); --wn-line:rgba(255,172,164,.40); --wn-ink:#ffc4bd;
-    --code-bg:var(--site-glass-strong); --code-ink:#e6edf7; --code-dim:#c5d5e5;
-    --code-key:#b5d8ff; --code-str:#b8edbd; --code-num:#ffe0a1;
-    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
-    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono","Courier New",monospace;
-    --fs-xs:12px; --fs-sm:13px; --fs-base:15px; --fs-md:16px;
-    --fs-lg:18px; --fs-xl:21px; --fs-2xl:26px; --fs-3xl:34px;
-    --r-xs:5px; --r-sm:7px; --r:10px; --r-lg:14px; --r-pill:99px;
-    --sh-1:0 1px 2px rgba(16,24,40,.06);
-    --sh-2:0 4px 14px rgba(10,16,28,.18);
-    --sh-3:0 14px 36px rgba(6,10,18,.28);
-    --ease:cubic-bezier(.4,0,.2,1);
-  }
-
-  /* ===================== 2. 基础 ===================== */
-  *{box-sizing:border-box}
-  html,body{margin:0;padding:0}
-  body{
-    color:var(--ink); font-family:var(--sans);
-    font-size:var(--fs-base); line-height:1.75; -webkit-font-smoothing:antialiased;
-  }
-  a{color:var(--accent-ink); text-decoration:none}
-  a:hover{text-decoration:underline}
-  a.btn:hover, a.card:hover, a.row:hover, a.link:hover, a.logo:hover, a.bento-card:hover{text-decoration:none}
-  a.card, a.row, a.logo, a.bento-card{color:inherit}
-  a.card{display:block}
-  h1,h2,h3,h4{margin:0; font-weight:600; letter-spacing:-.011em}
-  p{margin:0}
-  .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;
-      stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
-  .ic.sm{width:14px;height:14px;stroke-width:2}
-  .ic.lg{width:19px;height:19px;stroke-width:1.7}
-  .ic.fill{fill:currentColor;stroke:none}
-
-  /* ===================== 3. 画布与主框架 ===================== */
-  .stage{
-    --stage-top:26px; --stage-side:18px; --stage-bottom:68px;
-    position:relative; padding:var(--stage-top) var(--stage-side) var(--stage-bottom);
-    padding:calc(var(--stage-top) + var(--site-safe-top)) calc(var(--stage-side) + var(--site-safe-right))
-      calc(var(--stage-bottom) + var(--site-safe-bottom)) calc(var(--stage-side) + var(--site-safe-left));
-    display:flex; justify-content:center;
-  }
-  .ocean-toggle[hidden], .ocean-toggle:not(.is-paused) .ocean-play,
-  .ocean-toggle.is-paused .ocean-pause{display:none}
-  .screen{
-    width:1280px; max-width:100%; border:1px solid var(--line);
-    border-radius:var(--r-lg); overflow:hidden; display:flex; flex-direction:column;
-    box-shadow:var(--sh-3);
-  }
-
-  /* ===================== 4. 顶部导航 ===================== */
-  .nav{
-    display:flex; align-items:center; justify-content:space-between; gap:20px;
-    padding:0 32px; height:66px; background:var(--bg);
-    border-bottom:1px solid var(--line); flex:none;
-  }
-  .nav .logo{white-space:nowrap; display:flex; align-items:center; gap:10px; font-weight:700; font-size:var(--fs-lg); letter-spacing:-.015em}
-  .nav .logo .mark{
-    width:28px;height:28px;border-radius:8px;background:var(--accent);color:#fff;
-    display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;
-    font-family:var(--mono); letter-spacing:0; box-shadow:0 2px 10px rgba(49,87,182,.45);
-  }
-  .nav .logo .sub{font-size:var(--fs-xs); font-weight:500; color:var(--ink-4); margin-left:2px}
-  .nav .links{display:flex; gap:4px; align-items:center}
-  .nav .links a{
-    color:var(--ink-2); font-size:var(--fs-base); padding:6px 13px; border-radius:var(--r-sm);
-    cursor:pointer; transition:background .15s var(--ease), color .15s var(--ease);
-  }
-  .nav .links a:hover{background:var(--bg-soft); color:var(--ink); text-decoration:none}
-  .nav .links a.cur{color:var(--accent-ink); font-weight:600; background:var(--accent-soft)}
-  .nav .right{display:flex; gap:10px; align-items:center}
-  .search{
-    width:236px; height:38px; border-radius:var(--r-pill); background:var(--bg-soft);
-    border:1px solid var(--line); display:flex; align-items:center; gap:8px;
-    padding:0 12px 0 14px; color:var(--ink-3); font-size:var(--fs-sm);
-    cursor:pointer; text-align:left; font-family:inherit;
-    transition:border-color .15s var(--ease), color .15s var(--ease), background .15s var(--ease);
-  }
-  .search:hover{border-color:var(--line-2); color:var(--ink-2); background:var(--bg-sunken)}
-  .search .kbd{
-    margin-left:auto; font-family:var(--mono); font-size:11px; color:var(--ink-4);
-    border:1px solid var(--line); border-radius:var(--r-xs); padding:1px 5px; background:var(--bg);
-  }
-  .icon-btn{
-    width:38px;height:38px;border-radius:var(--r-pill);background:var(--bg-soft);
-    border:1px solid var(--line); color:var(--ink-2); cursor:pointer;
-    display:flex;align-items:center;justify-content:center;
-    transition:border-color .15s var(--ease), color .15s var(--ease), background .15s var(--ease);
-  }
-  .icon-btn:hover{border-color:var(--line-2); color:var(--ink); background:var(--bg-sunken)}
-  .burger{display:none}
-
-  /* ===================== 5. 侧栏与主区 ===================== */
-  .body{display:flex; flex:1; min-height:780px}
-  .side{
-    width:254px; flex:none; padding:22px 14px 22px 18px; background:var(--bg-soft);
-    border-right:1px solid var(--line); font-size:var(--fs-sm); color:var(--ink-2);
-  }
-  .side .grp{
-    font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
-    color:var(--ink-4); margin:20px 0 6px; padding-left:10px;
-  }
-  .side .grp:first-child{margin-top:0}
-  .side a{
-    display:flex; align-items:center; gap:8px; color:var(--ink-2); padding:7px 10px;
-    border-radius:var(--r-sm); cursor:pointer; position:relative; line-height:1.45;
-    transition:background .13s var(--ease), color .13s var(--ease);
-  }
-  .side a:hover{background:var(--bg-sunken); color:var(--ink); text-decoration:none}
-  .side a.ind1{padding-left:16px}
-  .side a.cur{background:var(--accent-soft); color:var(--accent-ink); font-weight:600}
-  .side a.cur::before{
-    content:''; position:absolute; left:0; top:6px; bottom:6px; width:3px;
-    border-radius:0 3px 3px 0; background:var(--accent);
-  }
-  .side .cnt{margin-left:auto; font-size:11px; color:var(--ink-4); font-family:var(--mono)}
-  .scrim{display:none}
-  .main{flex:1; min-width:0; padding:32px 38px 44px; display:flex; flex-direction:column; gap:18px}
-
-  /* ===================== 6. 通用元件 ===================== */
-  .crumb{display:flex; align-items:center; gap:6px; font-size:var(--fs-sm); color:var(--ink-3); flex-wrap:wrap}
-  .crumb .ic{width:13px;height:13px}
-  h1.page{font-size:var(--fs-2xl); line-height:1.3; margin:0}
-  .lead{font-size:var(--fs-base); color:var(--ink-3); margin:0; max-width:76ch; line-height:1.7}
-
-  .card{
-    background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
-    padding:18px 20px; box-shadow:var(--sh-1); transition:box-shadow .18s var(--ease), border-color .18s var(--ease);
-  }
-  .card.hl{background:var(--accent-soft); border-color:var(--accent-line); box-shadow:none}
-  .card.plain{background:var(--bg-soft); box-shadow:none}
-  .card.linkable{cursor:pointer}
-  .card.linkable:hover{border-color:var(--line-2); box-shadow:var(--sh-2)}
-  .card h3{font-size:var(--fs-md); margin-bottom:6px}
-  .card .meta{font-size:var(--fs-sm); color:var(--ink-3)}
-  .bar{display:flex; align-items:center; justify-content:space-between; gap:12px}
-  .sec-h{display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); font-weight:600; color:var(--ink-2)}
-  .lbl-c{font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--ink-4)}
-
-  .tag{
-    display:inline-flex; align-items:center; gap:5px; font-size:var(--fs-xs); font-weight:500;
-    padding:2px 9px; border-radius:var(--r-pill); border:1px solid var(--line);
-    color:var(--ink-2); background:var(--bg-soft); white-space:nowrap;
-  }
-  .tag .d{width:6px;height:6px;border-radius:99px;background:currentColor;flex:none}
-  .tag.done{background:var(--ok-bg); border-color:var(--ok-line); color:var(--ok-ink)}
-  .tag.doing{background:var(--do-bg); border-color:var(--do-line); color:var(--do-ink)}
-  .tag.todo{background:var(--df-bg); border-color:var(--df-line); color:var(--df-ink)}
-  .tag.pending{background:var(--pd-bg); border-color:var(--pd-line); color:var(--pd-ink)}
-
-  .btn{
-    font:inherit; font-size:var(--fs-base); height:44px; min-width:154px; padding:0 18px;
-    border-radius:var(--r-sm); border:1px solid transparent; cursor:pointer; font-weight:600;
-    display:inline-flex; align-items:center; justify-content:center; gap:8px;
-    transition:background .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease);
-  }
-  .btn:active{transform:translateY(1px)}
-  .btn.primary{background:var(--accent); color:#fff}
-  .btn.primary:hover{background:var(--accent-hover); text-decoration:none}
-  .btn.ghost{background:var(--bg); color:var(--ink); border-color:var(--line-2)}
-  .btn.ghost:hover{background:var(--bg-soft); border-color:var(--ink-4); text-decoration:none}
-  .btn.sm{height:34px; min-width:0; padding:0 13px; font-size:var(--fs-xs)}
-  .btns{display:flex; gap:11px; flex-wrap:wrap}
-  .link{
-    color:var(--accent-ink); cursor:pointer; display:inline-flex; align-items:center; gap:5px;
-    font-weight:500; text-decoration:none; border-bottom:1px solid transparent;
-  }
-  .link:hover{border-bottom-color:var(--accent-line)}
-  .ic-arrow{transition:transform .15s var(--ease)}
-  .link:hover .ic-arrow{transform:translateX(3px)}
-
-  .foot{
-    margin-top:auto; min-height:60px; flex:none; background:var(--bg-soft);
-    border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; gap:16px;
-    padding:10px 32px; font-size:var(--fs-sm); color:var(--ink-3); flex-wrap:wrap;
-  }
-  .foot-left, .foot-right{display:flex; align-items:center; gap:18px; flex-wrap:wrap}
-  .foot .fi{display:inline-flex; align-items:center; gap:6px; cursor:pointer}
-  .foot .fi:hover{color:var(--ink-2); text-decoration:none}
-
-  /* ===================== 7. 首页 Hero ===================== */
-  .hero{display:flex; gap:44px; padding:4px 0 0}
-  .hero .left{flex:3; min-width:0; display:flex; flex-direction:column; gap:16px}
-  .eyebrow{
-    display:inline-flex; align-items:center; gap:7px; font-size:var(--fs-xs); font-weight:600;
-    color:var(--ok-ink); background:var(--ok-bg); border:1px solid var(--ok-line);
-    border-radius:var(--r-pill); padding:3px 12px; width:fit-content;
-  }
-  .eyebrow .pulse{width:7px;height:7px;border-radius:50%;background:var(--ok-dot);box-shadow:0 0 8px var(--ok-dot)}
-  .name{font-size:44px; font-weight:700; line-height:1.14; letter-spacing:-.028em}
-  .direction{font-size:var(--fs-lg); color:var(--ink-2); font-weight:500; line-height:1.55}
-  .focus{
-    font-size:var(--fs-sm); color:var(--ink-2); display:flex; align-items:flex-start; gap:10px;
-    background:var(--bg-soft); border-left:3px solid var(--accent); border-radius:0 var(--r-sm) var(--r-sm) 0;
-    padding:11px 14px; line-height:1.65;
-  }
-  .focus .ic{margin-top:3px; color:var(--accent-ink)}
-  .stat-row{display:flex; gap:12px}
-  .stat{
-    flex:1; background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
-    padding:13px 15px; box-shadow:var(--sh-1);
-  }
-  .stat .v{font-size:var(--fs-2xl); font-weight:700; line-height:1.1; font-family:var(--mono); letter-spacing:-.02em; color:var(--ink)}
-  .stat .l{font-size:var(--fs-xs); color:var(--ink-3); margin-top:4px}
-  .contact{
-    display:flex; align-items:center; gap:14px; padding:10px 14px; font-size:var(--fs-sm);
-    color:var(--ink-2); background:var(--bg-soft); border:1px solid var(--line);
-    border-radius:var(--r-sm); flex-wrap:wrap;
-  }
-
-  .hero .right{flex:2.15; min-width:0; display:flex; flex-direction:column; gap:13px}
-  .ocean-panel{
-    position:relative; isolation:isolate; min-height:218px; overflow:hidden;
-    border:1px solid var(--line); border-radius:var(--r-lg);
-    background:var(--surface); display:flex; flex-direction:column; justify-content:flex-end;
-  }
-  .ocean-preview{position:absolute; inset:0; width:100%; height:100%; pointer-events:none}
-  .ocean-caption{
-    position:relative; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:9px 14px; background:rgba(10,12,18,.68); border-top:1px solid var(--line);
-    font-size:var(--fs-xs); color:var(--ink-3); backdrop-filter:blur(8px);
-  }
-  .ocean-caption code{font-family:var(--mono); color:var(--accent-ink)}
-
-  .recent{
-    background:var(--surface); border:1px solid var(--line); border-radius:var(--r);
-    padding:6px 8px; box-shadow:var(--sh-1);
-  }
-  .recent .row{
-    display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:var(--r-sm);
-    cursor:pointer; transition:background .13s var(--ease);
-  }
-  .recent .row + .row{border-top:1px solid var(--line)}
-  .recent .row:hover{background:var(--bg-soft)}
-  .recent .row .ti{
-    width:30px;height:30px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
-    background:var(--accent-soft); color:var(--accent-ink);
-  }
-  .recent .row .tx{flex:1; min-width:0; font-size:var(--fs-sm); line-height:1.42}
-  .recent .row .tx .k{font-size:11px; color:var(--ink-4); display:block; font-weight:600; font-family:var(--mono)}
-  .recent .row .dt{font-size:11px; color:var(--ok-ink); background:var(--ok-bg); border:1px solid var(--ok-line); padding:1px 7px; border-radius:var(--r-pill); flex:none}
-  .recent .row:hover .ic-arrow{transform:translateX(3px)}
-  .recent .row .ic-arrow{color:var(--ink-4); transition:transform .15s var(--ease)}
-
-  /* ===================== 8. 表格 / 正文段 / 代码 ===================== */
-  .tbl-wrap{border:1px solid var(--line); border-radius:var(--r); overflow:hidden; background:var(--surface); box-shadow:var(--sh-1)}
-  .tbl{width:100%; border-collapse:separate; border-spacing:0; font-size:var(--fs-sm)}
-  .tbl th,.tbl td{padding:12px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:middle}
-  .tbl thead th{
-    background:var(--bg-soft); border-bottom:1px solid var(--line-2);
-    font-size:var(--fs-xs); font-weight:700; color:var(--ink-3);
-    letter-spacing:.06em; text-transform:uppercase; white-space:nowrap;
-  }
-  .tbl tbody tr.clickable{cursor:pointer; transition:background .13s var(--ease)}
-  .tbl tbody tr.clickable:hover{background:var(--accent-soft)}
-  .tbl tbody tr:last-child td{border-bottom:0}
-  .tbl td.num{font-variant-numeric:tabular-nums; white-space:nowrap; font-family:var(--mono)}
-  .tbl td.strong{font-weight:700; color:var(--accent-ink); font-size:var(--fs-base)}
-  .tbl .id{font-family:var(--mono); font-size:var(--fs-xs); color:var(--ink-3); white-space:nowrap}
-  .scrollx{overflow-x:auto; -webkit-overflow-scrolling:touch}
-  .scrollx table{min-width:640px}
-
-  .seg{
-    border:1px solid var(--line); border-radius:var(--r); padding:15px 18px;
-    background:var(--surface); display:flex; gap:13px; box-shadow:var(--sh-1);
-  }
-  .seg.req{background:var(--bg-soft); border-left:3px solid var(--accent)}
-  .seg .no{
-    width:26px;height:26px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
-    font-size:var(--fs-xs); font-weight:700; font-family:var(--mono);
-    background:var(--accent); color:#fff; margin-top:2px;
-  }
-  .seg .bd{flex:1; min-width:0}
-  .seg .h{display:flex; align-items:center; gap:8px; margin-bottom:5px; flex-wrap:wrap}
-  .seg .h b{font-size:var(--fs-base); color:var(--ink)}
-  .seg p{font-size:var(--fs-base); color:var(--ink-2); max-width:78ch; line-height:1.72}
-
-  .nf{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:64px 20px; text-align:center}
-  .nf .big{
-    font-size:92px; font-weight:700; line-height:1; letter-spacing:-.04em;
-    color:transparent; -webkit-text-stroke:2px var(--line-2);
-  }
-
-  /* ===================== 9. 搜索浮层 ===================== */
-  .overlay{
-    position:fixed; inset:0; z-index:100; background:rgba(10,12,18,.48); backdrop-filter:blur(4px);
-    display:none; overflow:auto; padding:84px 18px 18px;
-  }
-  .overlay.show{display:block}
-  .ov-box{
-    max-width:660px; margin:0 auto; background:rgba(14,18,26,.92); border:1px solid var(--line-2);
-    border-radius:var(--r-lg); overflow:hidden; box-shadow:var(--sh-3);
-  }
-  .ov-top{display:flex; align-items:center; gap:11px; padding:14px 16px; border-bottom:1px solid var(--line)}
-  .ov-top .ic{color:var(--ink-4); width:18px;height:18px}
-  .ov-top input{flex:1; min-width:0; border:0; outline:0; font:inherit; font-size:var(--fs-md); background:transparent; color:var(--ink)}
-  .ov-top input::placeholder{color:var(--ink-4)}
-  .ov-top .esc{
-    font-size:11px; color:var(--ink-3); border:1px solid var(--line); border-radius:var(--r-xs);
-    padding:2px 7px; font-family:var(--mono); background:var(--bg-soft);
-  }
-  .ov-list{max-height:400px; overflow:auto; padding:8px}
-  .ov-grp{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-4); padding:10px 12px 5px}
-  .ov-item{
-    padding:10px 12px; border-radius:var(--r-sm); cursor:pointer; display:flex; align-items:center; gap:11px;
-    width:100%; text-align:left; background:none; border:0; font:inherit; color:inherit;
-    transition:background .13s var(--ease);
-  }
-  .ov-item:hover, .ov-item:focus-visible{background:var(--accent-soft); outline:none}
-  .ov-item .ti{
-    width:28px;height:28px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
-    background:var(--bg-sunken); color:var(--accent-ink);
-  }
-  .ov-item .t{font-size:var(--fs-base); color:var(--ink); line-height:1.45; font-weight:500}
-  .ov-item .d{font-size:var(--fs-xs); color:var(--ink-3)}
-  .ov-item .ic-arrow{margin-left:auto; color:var(--ink-4)}
-  .ov-item mark{background:rgba(168,110,18,.28); color:#ffe0a1; border-radius:2px; padding:0 2px}
-  .ov-none{padding:30px; text-align:center; color:var(--ink-3); font-size:var(--fs-sm)}
-  .ov-foot{
-    padding:9px 16px; border-top:1px solid var(--line); background:var(--bg-soft);
-    font-size:var(--fs-xs); color:var(--ink-4); display:flex; gap:14px;
-  }
-  .ov-foot span{display:inline-flex; align-items:center; gap:5px}
-
-  /* ===================== 10. 动效 / 毛玻璃 / 响应式 ===================== */
-  .fade{animation:fade .18s var(--ease)}
-  @keyframes fade{from{opacity:.42; transform:translateY(3px)}to{opacity:1; transform:none}}
-  @media (prefers-reduced-motion: reduce){ .fade{animation:none} }
-
-  @media screen {
-    .nav, .side, .foot, .card, .focus, .stat, .contact, .ocean-panel,
-    .recent, .tbl-wrap, .seg, .bento-card, .tool-shell{
-      -webkit-backdrop-filter:blur(14px);
-      backdrop-filter:blur(14px);
-      background-color:rgba(13,16,22,.24);
-      background-color:var(--surface);
-    }
-    .nav, .side, .foot, .card.hl{
-      background-color:rgba(13,16,22,.32);
-      background-color:var(--bg);
-    }
-  }
-
-  @media print{
-    .ocean-panel, .ocean-backdrop{display:none !important}
-    :root{
-      color-scheme:light;
-      --site-glass:transparent; --site-glass-strong:transparent;
-      --site-text:#17212b; --site-muted:#465464; --site-link:#174a98; --site-edge:#d2dbe3;
-      --ink-2:#303d49; --ink-3:#465464; --ok-ink:#195e36; --do-ink:#174a98;
-    }
-    html,body{background:#fff}
-  }
-
-  @media (max-width: 900px){
-    .stage{--stage-top:10px; --stage-side:8px; --stage-bottom:14px}
-    .screen{min-height:calc(100dvh - 20px)}
-    .ocean-panel{min-height:195px}
-    .nav .right{gap:8px}
-    .search{width:36px; height:36px; padding:0; justify-content:center}
-    .search .search-label, .search .kbd, .nav .logo .sub{display:none}
-    .icon-btn{width:36px; height:36px}
-    .nav{height:56px; padding:0 16px; gap:8px}
-    .nav .logo{font-size:var(--fs-md)}
-    .nav .logo .mark{width:24px;height:24px;font-size:11px;border-radius:7px}
-    .nav .links{display:none}
-    .burger{display:flex}
-    .body{min-height:0}
-    .side{
-      position:fixed; inset:0 auto 0 0; z-index:80; width:min(286px, 85vw); transform:translateX(-100%);
-      transition:transform .22s var(--ease); box-shadow:var(--sh-3); overflow:auto;
-      background:rgba(12,15,22,.94);
-      padding-top:calc(22px + var(--site-safe-top));
-      padding-bottom:calc(22px + var(--site-safe-bottom));
-      padding-left:calc(18px + var(--site-safe-left));
-    }
-    body.drawer-open .side{transform:translateX(0)}
-    body.drawer-open .scrim{display:block; position:fixed; inset:0; background:rgba(8,10,16,.52); z-index:70}
-    .main{padding:20px 16px 28px; gap:14px}
-    h1.page{font-size:var(--fs-xl)}
-    .hero{flex-direction:column; gap:24px}
-    .name{font-size:32px}
-    .direction{font-size:var(--fs-md)}
-    .stat-row{gap:8px}
-    .stat{padding:10px 11px}
-    .stat .v{font-size:var(--fs-xl)}
-    .foot{padding:14px 18px; gap:10px}
-  }
-</style>
+<link rel="stylesheet" href="./assets/css/litekit.css" />
 <script defer src="./assets/js/binary-ocean.js"></script>
 </head>
 <body>
@@ -420,6 +18,8 @@
 
 <!-- ============ 内联图标 sprite（零外部请求） ============ -->
 <svg style="display:none" aria-hidden="true">
+  <symbol id="ic-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></symbol>
   <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
   <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
@@ -455,50 +55,33 @@
   <symbol id="ic-layers" viewBox="0 0 24 24"><path d="M12 3l9 4.5-9 4.5-9-4.5L12 3z"/><path d="M3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></symbol>
 </svg>
 
-<!-- ============ 主画布 ============ -->
-<div class="stage">
-  <div class="screen" id="screen">
-    <!-- 顶部导航 -->
-    <nav class="nav">
-      <a class="logo clickable" href="#/" data-go="home">
-        <span class="mark">LK</span>LiteKit<span class="sub">· 数字实验室</span>
-      </a>
-      <div class="links" id="navLinks"></div>
-      <div class="right">
-        <button class="search clickable" id="searchBtn" aria-label="搜索工具或复盘">
-          <svg class="ic sm"><use href="#ic-search"/></svg><span class="search-label">搜工具、痛点或复盘…</span>
-          <span class="kbd">⌘K</span>
-        </button>
-        <button class="icon-btn ocean-toggle" id="ocean-toggle" type="button" hidden aria-label="暂停背景动画">
-          <svg class="ic ocean-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14m6-14v14"/></svg>
-          <svg class="ic ocean-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>
-        </button>
-        <button class="icon-btn burger" id="burger" aria-label="打开导航" aria-controls="side" aria-expanded="false"><svg class="ic"><use href="#ic-menu"/></svg></button>
-      </div>
-    </nav>
-
-    <div class="body">
-      <aside class="side" id="side"></aside>
-      <div class="scrim" id="scrim"></div>
-      <main class="main" id="main">
-        <noscript>请启用 JavaScript 以体验交互式作品集。<a href="./resume/">查看能力概览</a> · <a href="./about/">关于本站</a></noscript>
-      </main>
+<div class="stage" id="screen">
+  <header class="nav">
+    <a class="logo" href="#/" aria-label="LiteKit 首页">
+      <svg aria-hidden="true" viewBox="0 0 38 33" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round">
+        <path d="M3 12C12 12 12 4 19 4s7 8 16 8M3 20c9 0 9-8 16-8s7 8 16 8M3 28c9 0 9-8 16-8s7 8 16 8"/>
+      </svg>LiteKit
+    </a>
+    <nav id="navLinks" aria-label="主导航"></nav>
+    <div class="right">
+      <button class="icon-btn" id="searchBtn" type="button" aria-label="搜索工具或笔记" aria-haspopup="dialog" title="搜索">
+        <svg class="ic lg"><use href="#ic-search"/></svg>
+      </button>
+      <button class="icon-btn ocean-toggle" id="ocean-toggle" type="button" hidden aria-label="暂停背景动画">
+        <span class="motion-label">背景动画</span>
+        <svg class="ic ocean-pause" aria-hidden="true"><use href="#ic-pause"/></svg>
+        <svg class="ic ocean-play" aria-hidden="true"><use href="#ic-play"/></svg>
+      </button>
+      <button class="icon-btn burger" id="burger" type="button" aria-label="打开导航" aria-controls="side" aria-expanded="false"><svg class="ic lg"><use href="#ic-menu"/></svg></button>
     </div>
-
-    <footer class="foot">
-      <div class="foot-left">
-        <a class="fi clickable" data-go="works"><svg class="ic sm"><use href="#ic-layers"/></svg>在线作品集 (4)</a>
-        <a class="fi clickable" data-go="notes"><svg class="ic sm"><use href="#ic-bulb"/></svg>产品设计复盘 (4)</a>
-        <a class="fi" href="./resume/"><svg class="ic sm"><use href="#ic-file"/></svg>能力概览</a>
-        <a class="fi" href="./about/"><svg class="ic sm"><use href="#ic-info"/></svg>关于本站</a>
-      </div>
-      <div class="foot-right">
-        <span style="font-size:var(--fs-xs);color:var(--ink-4);display:inline-flex;align-items:center;gap:6px">
-          <span style="width:6px;height:6px;border-radius:50%;background:var(--ok-dot)"></span>纯浏览器本地运行 · 0 字节数据上传
-        </span>
-      </div>
-    </footer>
-  </div>
+  </header>
+  <nav class="side" id="side" aria-label="手机导航"></nav>
+  <div class="scrim" id="scrim"></div>
+  <main class="main" id="main" tabindex="-1"><noscript>请启用 JavaScript 使用 LiteKit。</noscript></main>
+  <footer class="foot">
+    <span>LiteKit</span>
+    <div><a href="#/resume">能力概览</a><a href="#/roadmap">开发过程</a><a href="#/now">更新记录</a></div>
+  </footer>
 </div>
 
 <!-- ============ 全局搜索层 ============ -->
@@ -506,8 +89,8 @@
   <div class="ov-box" role="dialog" aria-modal="true" aria-label="全局站内搜索">
     <div class="ov-top">
       <svg class="ic"><use href="#ic-search"/></svg>
-      <input id="q" placeholder="搜索工具（水印、压缩、排版、卡片、白噪音）或产品复盘…" aria-label="搜索关键词" autocomplete="off" />
-      <span class="esc">ESC</span>
+      <input id="q" placeholder="搜索工具或设计笔记" aria-label="搜索关键词" autocomplete="off" />
+      <button type="button" class="esc" id="searchClose" aria-label="关闭搜索">关闭</button>
     </div>
     <div class="ov-list" id="ovList"></div>
     <div class="ov-foot">
@@ -523,143 +106,153 @@
 const ic = (n, cls)=>`<svg class="ic ${cls||''}" aria-hidden="true"><use href="#ic-${n}"/></svg>`;
 const escHtml = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-/* ================= 产品复盘档案数据（4 篇完整 PM 拆解） ================= */
 const PM_NOTES = [
   {
-    slug: 'cleanpaste-pm-review',
-    toolId: 'cleanpaste',
-    toolCode: 'TK-01',
-    topic: '文本工作流',
-    title: 'CleanPaste 复盘：为什么 AI 时代大家更需要一个「剪贴板净化器」？',
-    date: '2026-11-18',
-    readTime: '3 分钟阅读',
-    tags: ['高频痛点', '规则抽象', '零门槛体验'],
-    summary: '拆解 AI 对话与 PDF 文献复制粘贴场景中的格式污染问题，如何用 3 个场景预设替代繁琐的正则配置。',
-    segs: [
-      ['痛点现场：每天发生十几次的「微小抓狂」', '把大模型生成的回复直接粘到微信群、飞书文档或简历表格里，满屏都是 **加粗星号**、### 标题井号和多余空行；从 PDF 论文复制一段话，每一行末尾都被硬生生截断。单次手动删改只要 1 分钟，但高频重复极其消耗心流。'],
-      ['MVP 取舍：不做富文本编辑器，只做「3 秒过水净化站」', '市面上有很多重型 Markdown 编辑器，但用户此刻只想要「贴进来 → 变干净 → 粘出去」。因此我砍掉了账号保存、历史文档管理等冗余功能，聚焦左右双栏实时映射与一键复制闭环。'],
-      ['体验打磨：用「场景预设」替代技术术语', '普通用户并不理解什么是「去除 AST 标记」或「CJK 盘古之白」。我将底层 5 条文本清洗规则组合包装成 3 个直白按钮：【AI 回复转微信通知】、【PDF 文献断行修复】、【简历/周报规范化】，并保留独立开关满足进阶微调。'],
-      ['验证指标：让清理结果「可视化」', '如果右侧只是默默变了文字，用户很难一眼确认改了哪里。我在状态栏加入了等宽数字跳动反馈（如「已清除 14 处符号 · 合并 6 处断行 · 补齐 11 处中英空格」），赋予工具明确的确定感。']
-    ]
+    "toolId": "cleanpaste",
+    "topic": "文本工作流",
+    "date": "2026-11-18",
+    "segs": [
+      [
+        "这一行是句子的一半",
+        "从双栏 PDF 复制文字时，排版软件为了适应栏宽加上的换行也会跟着过来。比如“一个完整的句”停在行尾，下一行才出现“子”。粘到聊天框里，句子就断在了奇怪的位置。"
+      ],
+      [
+        "留意空行、列表和标点",
+        "CleanPaste 会检查前一行末尾的标点，也会留意空行和列表标记。遇到这些线索就保留换行，其他情况下才尝试接上下一行。英文单词在行尾被连字符拆开时，也会尝试拼回去。"
+      ],
+      [
+        "让人看得见修改结果",
+        "这些规则偶尔会把诗歌或地址合并错。所以原文一直放在旁边，处理结果单独显示。想保留原来的行距，可以关掉“合并 PDF 断行”，继续清理加粗符号和多余空格。"
+      ]
+    ],
+    "slug": "cleanpaste-pm-review"
   },
   {
-    slug: 'snapcard-pm-review',
-    toolId: 'snapcard',
-    toolCode: 'TK-02',
-    topic: '视觉美化',
-    title: 'SnapCard 复盘：如何在「丑陋截图」与「重型设计软件」之间找到平衡？',
-    date: '2026-11-20',
-    readTime: '3 分钟阅读',
-    tags: ['Canvas 渲染', '审美克制', '社交传播'],
-    summary: '针对读书摘抄、灵感金句分享场景，通过约束式参数与 ==重点荧光笔== 语法实现 10 秒出图。',
-    segs: [
-      ['用户洞察：多数人不是不会排版，而是选择太多', '打开专业设计软件做一张文字卡片，往往在挑字体、调对齐上花掉 15 分钟。对于日常摘抄和想法分享，用户真正需要的是「无论怎么填字都不会丑」的约束式画布。'],
-      ['核心巧思：用 ==双等号== 实现一秒金句划线', '纯文字长图很容易缺乏视觉重心。我设计了直观的荧光笔标记交互——选中任意文字点击工具栏【标记重点】（或包裹双等号），Canvas 渲染层会自动在对应字词下方绘制半透明圆角荧光底色，瞬间拉高卡片的信息密度与传播欲。'],
-      ['多平台适配与高清导出', '不同社交平台对画幅比例极其敏感：小红书偏爱 3:4 竖版，公众号头图需要 16:9，朋友圈适合自适应或 1:1。内置一键比例切换与 2 倍设备像素比（Retina 2x）Canvas 渲染，确保导出的 PNG 在手机端放大依然锐利清晰。'],
-      ['自传播闭环设计', '卡片底部角标默认支持优雅的极简署名与站点水印开关，既满足创作者的版权归属感，也让导出的每张卡片成为个人作品集的自然名片。']
-    ]
+    "toolId": "snapcard",
+    "topic": "视觉美化",
+    "date": "2026-11-20",
+    "segs": [
+      [
+        "只想把一句话标出来",
+        "摘录里往往只有几个字值得强调。我希望在写下这些字的时候就能标明重点，省去切换到画布、插入色块、再对齐文字的几步操作。"
+      ],
+      [
+        "让标记跟着文字走",
+        "用 ==双等号== 包住需要高亮的部分，或者选中文字后点一下高亮按钮。导出时，画布会在对应文字下面垫一层半透明底色，标记符号不会出现在成图里。"
+      ],
+      [
+        "换画幅时重新排一遍",
+        "适合方形卡片的断句，换到横版上未必合适。切换比例后，SnapCard 会重新计算每行能放下的字数，再绘制高亮和署名。预览满意后，可以复制图片或保存为 PNG。"
+      ]
+    ],
+    "slug": "snapcard-pm-review"
   },
   {
-    slug: 'safepic-pm-review',
-    toolId: 'safepic',
-    toolCode: 'TK-03',
-    topic: '隐私与文件',
-    title: 'SafePic 复盘：把「离线隐私安全」与「网申 200KB 限制」做成救急闭环',
-    date: '2026-11-22',
-    readTime: '4 分钟阅读',
-    tags: ['隐私信任设计', '二分压缩算法', '校园与求职刚需'],
-    summary: '解决提交身份证/学生证不敢上传第三方网站的信任焦虑，并用二分搜索逼近目标 KB 大小。',
-    segs: [
-      ['信任痛点：工具好做，安全感难建', '租房、入职背调、网申报名都需要提交证件照片。给证件加满屏斜向防盗水印是刚需，但把身份证原图上传到不知名的在线水印网站本身就是巨大的隐私隐患。因此 SafePic 的第一产品原则是：100% 纯前端离线运行，0 字节网络请求。'],
-      ['换位思考：为没有测试图的访客准备「模拟校园卡样张」', '如果是 HR 或面试官点开这个作品，电脑桌面未必正好有一张证件照可传。为此我专门用 Canvas 程序化绘制了一张逼真的「示例数字证件样张」，点击一次按钮就能立即体验铺满水印与极限压缩的完整流程。'],
-      ['工程细节：目标 KB 二分逼近压缩', '传统压缩工具只提供模糊的「画质 0~100% 滑块」，用户面对网申系统「照片必须小于 200KB」的硬指标只能反复盲猜重试。SafePic 改为直接选择目标体积（如 ≤200KB、≤100KB），底层通过 7 轮 Blob 二分查找自动求解最佳 JPEG 质量参数与尺寸缩放比，一步到位。'],
-      ['组合增效：加完水印顺手压体积', '在实际求职网申流程中，「加防盗水印」和「压到指定 KB」往往前后脚发生。将两者整合在同一流水线内，省去了用户在两个工具间反复导出的摩擦。']
-    ]
+    "toolId": "safepic",
+    "topic": "隐私与文件",
+    "date": "2026-11-22",
+    "segs": [
+      [
+        "把填表要求当作输入",
+        "报名页面写着“照片不超过 200 KB”，图片编辑器给出的却常是一根画质滑杆。先导出一张看看大小，再回来拖动滑杆，往往得试好几次。"
+      ],
+      [
+        "在浏览器里试几次",
+        "SafePic 可以直接选择体积上限。浏览器先在画布上叠加水印，接着用不同质量导出 JPEG，根据每次得到的字节数缩小范围。必要时还会减小图片尺寸。"
+      ],
+      [
+        "保留最后一次检查",
+        "压缩会损失细节，尤其是证件上的小字。导出前可以先看预览和最终体积。第一次使用时，也可以先拿内置的模拟校园卡试试水印位置。"
+      ]
+    ],
+    "slug": "safepic-pm-review"
   },
   {
-    slug: 'flowzone-pm-review',
-    toolId: 'flowzone',
-    toolCode: 'TK-04',
-    topic: '专注空间',
-    title: 'FlowZone 复盘：零外部音频依赖的程序化声景，以及全站视觉的灵魂联动',
-    date: '2026-11-25',
-    readTime: '4 分钟阅读',
-    tags: ['Web Audio 合成', '画中画 PiP', '情绪价值'],
-    summary: '如何用浏览器原生音频节点合成深海、夜雨与篝火声，并将网站的二进制鲨鱼背景升华为沉浸专注舱。',
-    segs: [
-      ['拒绝静态资源臃肿：Web Audio 实时程序化合成', '常规白噪音网站需要加载几十 MB 的循环 MP3 文件，不仅首屏慢，在弱网环境下还容易断流。FlowZone 直接基于 Web Audio API 的噪声缓冲区、双二阶滤波器（BiquadFilter）与低频振荡器（LFO），实时合成出深海潜流、窗外夜雨、壁炉篝火与 10Hz Alpha 专注波四条音轨，体积接近 0 KB 且永不重复机械循环。'],
-      ['化装饰为功能：联动全站二进制深海背景', '本站原本就有一块辨识度极高的 0/1 二进制游鱼画布。在设计 FlowZone 时，我加入了【开启深海全屏沉浸】模式——点击后导航与侧边栏自动隐去，深海游鱼浮上全屏，配合低频海浪声与中央悬浮毛玻璃计时舱，让原本纯装饰的背景真正成为了产品体验的一部分。'],
-      ['跨标签页痛点：浏览器画中画（PiP）悬浮窗', '网页番茄钟最大的短板是一旦切去查资料或写文档，倒计时就看不见了。借助现代浏览器的 Document Picture-in-Picture 能力（并为不支持的环境提供页内迷你浮窗降级），计时器能始终悬浮在桌面角落。'],
-      ['正向激励：用「心流小票」替代冰冷的统计表', '每次专注结束（同时提供了 10 秒快速演示按钮方便访客体验），系统会吐出一张带有锯齿边缘的拟物「心流结账单」，记录本次专注目标、环境音配方与累计时长，支持一键保存图片留念。']
-    ]
+    "toolId": "flowzone",
+    "topic": "专注空间",
+    "date": "2026-11-25",
+    "segs": [
+      [
+        "专注结束时，留下什么",
+        "我想记住这段时间做了什么、听了什么。计时结束后，FlowZone 把目标、时长、环境音组合和累计记录排成一张带锯齿边的小票，可以保存成图片。"
+      ],
+      [
+        "海浪和雨声来自哪里",
+        "四条声音轨道在浏览器里实时合成。选择预设后，仍然可以单独调节海浪、雨声、壁炉和双耳音的音量。进入深海模式时，导航会收起来，画面里只留下计时器和游鱼。"
+      ],
+      [
+        "离开这一页之后",
+        "切换标签页或者锁屏后，浏览器可能延迟执行计时回调。重新显示时，计时器按预计结束的时刻计算剩余时间。暂停会记住尚未使用的那部分时间，继续时再设定新的结束时刻。"
+      ]
+    ],
+    "slug": "flowzone-pm-review"
   }
 ];
-
-/* ================= 四阶段造物路线图 ================= */
 const ROADMAP_STAGES = [
   {
-    code: '01',
-    name: '阶段一 · 真实痛点捕捉与 MVP 减法定义',
-    status: 'done',
-    goal: '拒绝为了炫技而堆砌功能，从自己高频抓狂的日常小事里筛选出「30 秒能讲清价值」的切入点。',
-    criteria: [
-      '确立四条选题红线：高频刚需、免注册登录、单屏闭环操作、无服务端隐私泄露风险',
-      '针对每款工具输出痛点故事与功能边界清单，砍掉低频配置项，优先打磨核心主路径',
-      '为每个工具设计专属「一键填入示例 / 模拟样张」，确保访客空手点开也能在 5 秒内感知效果'
+    "name": "从日常工作里找问题",
+    "goal": "先选一个清楚、具体的任务，拿手边的材料试一遍。",
+    "criteria": [
+      "从 PDF 里复制一段文字，记录哪些地方还要手工调整。",
+      "把最常重复的操作放进预设，同时保留独立的规则开关。"
     ],
-    toolLink: 'cleanpaste',
-    toolLabel: '查看 CleanPaste 落地方案'
+    "toolLink": "cleanpaste",
+    "toolLabel": "试试文本整理"
   },
   {
-    code: '02',
-    name: '阶段二 · 统一暗黑毛玻璃视觉与设计语言',
-    status: 'done',
-    goal: '把零散小工具整合为具有品牌辨识度的 LiteKit 套件，统一色彩令牌、排版层级与键盘快捷交互。',
-    criteria: [
-      '基于 #0a0a0b 深海夜色底板、1px 半透明细边框与 #3157b6 钴蓝主色建立全局组件规范',
-      '统一数据反馈语言：体积变化、清理字数、倒计时全部采用等宽字体（Tabular Monospace）稳定对齐',
-      '实装全局 ⌘K / Ctrl+K 瞬时检索面板与移动端抽屉导航，桌面与手机端均可流畅操作'
+    "name": "让工具用起来一致",
+    "goal": "四个工具共用导航、快捷搜索、示例和导出入口。",
+    "criteria": [
+      "用相同的样式表示可选项、当前选项和操作结果。",
+      "将预览和编辑并排放置，在小屏幕上改成上下排列。"
     ],
-    toolLink: 'snapcard',
-    toolLabel: '体验 SnapCard 视觉呈现'
+    "toolLink": "snapcard",
+    "toolLabel": "试试文字卡片"
   },
   {
-    code: '03',
-    name: '阶段三 · 纯浏览器原生引擎闭环研发',
-    status: 'done',
-    goal: '零外部重框架、零后端服务器依赖，充分挖掘现代浏览器原生 API 完成四款工具的核心技术闭环。',
-    criteria: [
-      '实现多模式文本排版清洗引擎（CleanPaste）与 Retina 2x 多主题荧光笔卡片渲染器（SnapCard）',
-      '攻克离线防盗斜向水印绘制与目标 KB 二分搜索图像压缩算法（SafePic），兑现 0 字节上传承诺',
-      '基于 Web Audio API 程序化合成四轨环境白噪音，并打通二进制深海背景全屏沉浸联动（FlowZone）'
+    "name": "在本机完成处理",
+    "goal": "图片的读取、绘制和压缩都交给浏览器。",
+    "criteria": [
+      "用模拟校园卡演示水印效果。",
+      "根据文件的实际体积调整 JPEG 压缩质量。"
     ],
-    toolLink: 'safepic',
-    toolLabel: '测试 SafePic 离线引擎'
+    "toolLink": "safepic",
+    "toolLabel": "查看图片处理"
   },
   {
-    code: '04',
-    name: '阶段四 · 体验走查、产品复盘沉淀与持续演进',
-    status: 'doing',
-    current: true,
-    goal: '以真实用户与面试官双重视角审视每一个边缘状态，将迭代思考沉淀为可复用的产品档案。',
-    criteria: [
-      '为四款工具全部补齐内嵌式「💡 PM 产品思考卡」与独立深度复盘长文，形成「产品体验 + 思考过程」双闭环',
-      '完善剪贴板权限降级、画中画 API 兼容性兜底与 prefers-reduced-motion 减弱动态效果无障碍支持',
-      '持续收集真实使用反馈，规划下一批轻量工具（如本地 JSON/表格互转器、极简快捷键速查卡）'
+    "name": "检查中断和恢复",
+    "goal": "工具用到一半，可能要锁屏、回消息或切换标签页。",
+    "criteria": [
+      "检查计时恢复、暂停续计和重复结算。",
+      "处理浏览器不支持画中画、系统要求减少动态效果等情况。"
     ],
-    toolLink: 'flowzone',
-    toolLabel: '进入 FlowZone 沉浸舱'
+    "toolLink": "flowzone",
+    "toolLabel": "查看专注计时"
   }
 ];
-
-/* ================= 路由配置 ================= */
 const NAV = [
   {k:'home', t:'首页'},
-  {k:'works', t:'作品集 · Works'},
-  {k:'notes', t:'产品复盘 · Notes'},
-  {k:'roadmap', t:'造物路线 · Roadmap'},
-  {k:'about', t:'关于 · About'}
+  {k:'works', t:'全部工具'},
+  {k:'notes', t:'设计笔记'},
+  {k:'about', t:'关于'}
 ];
+
+const copy = {
+  cleanpaste:['文本整理','清理格式，合并 PDF 断行'],
+  snapcard:['文字卡片','为摘录排版，导出图片'],
+  safepic:['图片处理','添加水印，压缩图片'],
+  flowzone:['专注计时','用环境音陪你专注']
+};
+const notesCopy = {
+  cleanpaste:'从 PDF 复制的文字，哪些换行该保留？',
+  snapcard:'给句子画一道荧光笔，为什么选了双等号？',
+  safepic:'报名照限 200 KB，能不能直接填大小？',
+  flowzone:'把一段专注时间，印成一张小票'
+};
+let toolView = 'grid';
+try { if(localStorage.getItem('litekit-layout')==='list') toolView='list'; } catch {}
+
+const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
 
 let route = {page:'home', params:{}};
 let worksFilter = 'all';
@@ -675,6 +268,7 @@ function buildHash(r){
     case 'note':    return `#/note/${q.slug || 'cleanpaste-pm-review'}`;
     case 'roadmap': return '#/roadmap';
     case 'now':     return '#/now';
+    case 'resume':  return '#/resume';
     case 'about':   return '#/about';
     default:        return '#/404';
   }
@@ -686,11 +280,15 @@ function parseHash(h){
   let m;
   if((m = s.match(/^\/tool\/([a-z0-9-]+)$/i))) return {page:'tool', params:{id:m[1].toLowerCase()}};
   if((m = s.match(/^\/lab\/([a-z0-9-]+)$/i)))  return {page:'tool', params:{id:m[1].toLowerCase()}};
-  if((m = s.match(/^\/notes\/([^/]+)$/i)))     return {page:'notes', params:{cat:decodeURIComponent(m[1])}};
+  if((m = s.match(/^\/notes\/([^/]+)$/i))){
+    try { return {page:'notes', params:{cat:decodeURIComponent(m[1])}}; }
+    catch { return {page:'404', params:{}}; }
+  }
   if((m = s.match(/^\/note\/([a-z0-9-]+)$/i))) return {page:'note', params:{slug:m[1]}};
   if(s === '/works' || s === '/labs') return {page:'works', params:{}};
   if(s === '/notes')   return {page:'notes', params:{}};
   if(s === '/roadmap') return {page:'roadmap', params:{}};
+  if(s === '/resume') return {page:'resume', params:{}};
   if(s === '/now')     return {page:'now', params:{}};
   if(s === '/about')   return {page:'about', params:{}};
   if(s === '/404')     return {page:'404', params:{}};
@@ -700,15 +298,8 @@ function parseHash(h){
 const routeKey = r => r.page + '|' +
   (((r.params && (r.params.slug || r.params.id || r.params.cat)) || '')) + '|' + (r.bad || '');
 
-const TITLE = {
-  home:'首页',
-  works:'作品集 · LiteKit 效率四件套',
-  notes:'产品复盘 · 痛点拆解与迭代思考',
-  roadmap:'造物路线 · 从痛点到上线',
-  now:'Now · 近期迭代动态',
-  about:'About · 关于本站与造物原则',
-  '404':'页面未找到'
-};
+const TITLE = {home:'日常工具箱', works:'全部工具', notes:'设计笔记', roadmap:'开发过程',
+  now:'更新记录', about:'关于', resume:'能力概览', '404':'找不到这个页面'};
 
 function pageTitle(){
   if(route.page === 'tool' && window.LiteKitTools){
@@ -717,7 +308,7 @@ function pageTitle(){
   }
   if(route.page === 'note'){
     const n = PM_NOTES.find(x=>x.slug===route.params.slug);
-    return n ? n.title : '404';
+    return n ? notesCopy[n.toolId] : '404';
   }
   return TITLE[route.page] || '404';
 }
@@ -727,8 +318,11 @@ function applyRoute(r, scroll){
   closeSearch();
   setDrawer(false);
   render();
-  document.title = pageTitle() + ' · LiteKit 个人数字实验室';
-  if(scroll !== false) window.scrollTo({top:0, behavior:'auto'});
+  document.title = pageTitle() + ' · LiteKit';
+  if(scroll !== false){
+    window.scrollTo({top:0, behavior:'auto'});
+    document.getElementById('main').focus({preventScroll:true});
+  }
 }
 
 function go(page, params){
@@ -757,387 +351,176 @@ function decorateLinks(root){
 
 /* ================= 导航与侧栏渲染 ================= */
 function renderNav(){
-  const activeKey = route.page === 'tool' ? 'works' : (route.page === 'note' ? 'notes' : route.page);
+  // Only one visible search entry per view.
+  document.getElementById('searchBtn').hidden = route.page==='home';
+  const current = ({tool:'works',note:'notes',roadmap:'about',now:'about',resume:'about'})[route.page] || route.page;
   document.getElementById('navLinks').innerHTML = NAV.map(n=>
-    `<a class="clickable${activeKey===n.k?' cur':''}" data-go="${n.k}">${n.t}</a>`
+    `<a data-go="${n.k}" ${n.k===current?'aria-current="page"':''}>${n.t}</a>`
   ).join('');
 }
 
-function renderSide(){
-  const p = route.page;
-  const tools = (window.LiteKitTools && window.LiteKitTools.TOOLS) || [];
-  const cur = k => (p === k ? ' cur' : '');
-  const html = `
-    <div class="grp">门户导航</div>
-    <a class="clickable${cur('home')}" data-go="home">${ic('target')}首页总览</a>
-    <a class="clickable${cur('works')}" data-go="works">${ic('layers')}效率作品集<span class="cnt">${tools.length}</span></a>
-    <a class="clickable${p==='notes'||p==='note'?' cur':''}" data-go="notes">${ic('bulb')}产品设计复盘<span class="cnt">${PM_NOTES.length}</span></a>
-    <a class="clickable${cur('roadmap')}" data-go="roadmap">${ic('map')}造物演进路线</a>
-    <a class="clickable${cur('now')}" data-go="now">${ic('clock')}近期动态 Now</a>
-    <a class="clickable${cur('about')}" data-go="about">${ic('info')}关于本站</a>
-
-    <div class="grp">在线工具集（点开即用）</div>
-    ${tools.map(t => `
-      <a class="ind1 clickable${p==='tool'&&route.params.id===t.id?' cur':''}" data-go="tool" data-id="${t.id}">
-        ${ic(t.icon, 'sm')}<span>${t.name}</span><span class="cnt">${t.shortTag}</span>
-      </a>
-    `).join('')}
-
-    <div class="grp">外部档案</div>
-    <a href="./resume/">${ic('file')}能力概览页</a>
-    <a href="./about/">${ic('doc')}站点说明页</a>
-  `;
-  document.getElementById('side').innerHTML = html;
+function toolNav(activeId){
+  return LiteKitTools.TOOLS.map(t=>`<a data-go="tool" data-id="${t.id}"
+    ${activeId===t.id?'aria-current="page"':''}>${artwork(t.id)}<span>${t.cnName}</span></a>`).join('');
 }
 
-/* ================= 页面视图 ================= */
-function renderBentoGrid(tools){
-  return `
-    <div class="bento-grid">
-      ${tools.map(t => `
-        <div class="bento-card">
-          <div class="bento-top">
-            <span class="bento-icon">${ic(t.icon, 'lg')}</span>
-            <div class="bento-badges">
-              <span class="tag doing"><span class="d"></span>${t.category}</span>
-              <span class="tag done">${t.badge}</span>
-            </div>
-          </div>
-          <div class="bento-body">
-            <div class="bento-code">${t.code} · ${t.accentTag}</div>
-            <h3 class="bento-title"><a class="clickable" data-go="tool" data-id="${t.id}">${t.name} — ${t.cnName}</a></h3>
-            <p class="bento-pain"><b>解决痛点：</b>${t.pain}</p>
-            <div class="bento-hl">${ic('check-sm','sm')}<span>${t.highlight}</span></div>
-          </div>
-          <div class="bento-foot">
-            <a class="btn primary sm clickable" data-go="tool" data-id="${t.id}">${ic('play','sm')}立即在线体验 ${ic('arrow-r','sm')}</a>
-            <a class="btn ghost sm clickable" data-go="note" data-slug="${t.noteSlug}">${ic('bulb','sm')}PM 产品复盘</a>
-          </div>
-        </div>
-      `).join('')}
-    </div>
-  `;
+function renderSide(){
+  const links = list=>list.map(({k,t})=>`<a data-go="${k}" ${(route.page===k||(route.page==='note'&&k==='notes'))?'aria-current="page"':''}>${t}</a>`).join('');
+  document.getElementById('side').innerHTML = `
+    <div class="menu-top">导航<button type="button" class="icon-btn" id="close-menu" aria-label="关闭导航">${ic('close','lg')}</button></div>
+    ${links(NAV)}
+    <div class="menu-tools">切换工具</div>
+    ${toolNav(route.params.id)}
+    <div class="menu-tools">更多</div>
+    ${links([{k:'roadmap',t:'开发过程'},{k:'now',t:'更新记录'},{k:'resume',t:'能力概览'}])}`;
+}
+
+// These small illustrations use the same pixel grid as the site's ocean.
+function artwork(id){
+  const marks={
+    cleanpaste:`<path fill="#4879d4" d="M7 3h13v2h3v3h3v19H7z"/><path fill="#b1dbff" d="M5 2h13v2h2v2h2v2h2v17H5z"/><path fill="#629ef6" d="M18 2v7h6v2h-8V2z"/><path stroke="#3762a0" stroke-width="2" d="M9 11h5m-5 4h11M9 19h7"/><path fill="#91eaff" d="M24 15h2v4h4v2h-4v4h-2v-4h-4v-2h4zM18 23h2v2h2v2h-2v2h-2v-2h-2v-2h2z"/>`,
+    snapcard:`<path fill="#8658bc" d="M2 12h3V8h4V6h11v3h3v16H10v2H6v-5H4v-5H2z"/><path fill="#cfb2ff" d="M8 4h21v22H8z"/><path fill="#8052b6" d="M11 7h15v15H11z"/><path fill="#ffe1ff" d="M13 11h2V9h3v3h-3v2h3v4h-5zm7 0h2V9h3v3h-3v2h3v4h-5z"/>`,
+    safepic:`<path fill="#a8662b" d="M2 7h10v2h15v17H2z"/><path fill="#ffcf85" d="M3 5h23v18H3z"/><path fill="#9a632f" d="M5 7h19v13H5z"/><path fill="#ffcf85" d="M5 17h2v-2h2v-2h2v2h2v2h2v2h2v2H5zm12-8h4v4h-4z"/><path fill="#e79a47" d="M16 17h3v-3h8v3h3v7h-2v3h-3v2h-4v-2h-3v-3h-2z"/><path fill="#fff1c7" d="M19 20h2v2h2v-2h2v-2h2v4h-2v2h-2v2h-2v-2h-2z"/>`,
+    flowzone:`<g fill="#53b4a3"><path d="M1 14h3v6H1zm5-4h3v14H6zm15-2h3v16h-3zm5 5h3v8h-3z"/></g><path fill="#94f3dc" d="M1 12h3v6H1zm5-4h3v10H6zm5-5h3v24h-3zm5 7h3v12h-3zm5-4h3v13h-3zm5 6h3v6h-3z"/>`
+  };
+  return `<svg class="art" viewBox="0 0 32 32" aria-hidden="true" shape-rendering="crispEdges">${marks[id]}</svg>`;
+}
+
+function toolLink(t){
+  return `<a class="tool-entry ${t.id}" data-go="tool" data-id="${t.id}">
+      ${artwork(t.id)}
+      <div class="tool-name"><h3>${copy[t.id][0]}</h3><span>${t.name}</span></div>
+      <p>${copy[t.id][1]}</p>
+    </a>`;
+}
+
+function journal(rows) {
+  return `<div class="entries">${rows.map(n=>`<a class="journal-entry" data-go="note" data-slug="${n.slug}">
+    <span>${LiteKitTools.getTool(n.toolId).name}</span>
+    <strong>${notesCopy[n.toolId]}</strong><time datetime="${n.date}">${n.date.replaceAll('-','.')}</time>
+  </a>`).join('')}</div>`;
 }
 
 function pageHome(){
-  const tools = (window.LiteKitTools && window.LiteKitTools.TOOLS) || [];
-  return `
-  <div class="hero">
-    <div class="left">
-      <div>
-        <span class="eyebrow"><span class="pulse"></span>AI Native 产品造物 · 个人效率作品集</span>
-      </div>
-      <h1 class="name">把日常小痛点，<br>做成顺手的小工具</h1>
-      <div class="direction">免登录 · 点开即玩 · 纯浏览器本地运行的极简效率套件</div>
-      <div class="focus">
-        ${ic('bulb')}
-        <div><b>造物理念：</b>好作品不必是庞大的后台系统——能在 <b>30 秒内零门槛上手</b>、干净利落地解决一个真实高频麻烦，并把边缘体验打磨到位，就是最真诚的能力证明。</div>
-      </div>
-      <div class="stat-row">
-        <div class="stat"><div class="v">4</div><div class="l">款在线可用工具</div></div>
-        <div class="stat"><div class="v">0 B</div><div class="l">隐私数据上传服务端</div></div>
-        <div class="stat"><div class="v">100%</div><div class="l">内置一键示例体验</div></div>
-      </div>
-      <div class="btns">
-        <a class="btn primary clickable" data-go="works">${ic('layers')}浏览全部作品${ic('arrow-r','ic-arrow')}</a>
-        <a class="btn ghost clickable" data-go="tool" data-id="cleanpaste">${ic('spark')}试用 CleanPaste</a>
-        <a class="btn ghost clickable" data-go="notes">${ic('bulb')}阅读产品复盘</a>
-      </div>
-      <div class="contact">
-        <a class="link" href="./resume/">${ic('file','sm')}查看能力概览</a>
-        <span style="color:var(--ink-4)">·</span>
-        <a class="link clickable" data-go="roadmap">${ic('map','sm')}查看四阶段造物路线</a>
-        <span style="color:var(--ink-4)">·</span>
-        <a class="link clickable" data-go="about">${ic('info','sm')}关于本站原则</a>
+  const tools=LiteKitTools.TOOLS;
+  return `<section class="opening" aria-labelledby="start">
+    <div class="intro">
+      <h1 id="start">日常工具箱</h1>
+      <p>无需登录，文字和图片都在本机处理。</p>
+    </div>
+    <button class="quick-search" type="button" data-search aria-haspopup="dialog">
+      ${ic('search','lg')} 搜索工具或笔记 <kbd>${shortcut}</kbd>
+    </button>
+  </section>
+  <section aria-labelledby="tools-heading" class="launch">
+    <div class="section-heading">
+      <h2 id="tools-heading">常用工具</h2>
+      <div class="switcher" role="group" aria-label="工具布局">
+        ${['grid','list'].map((v,i)=>`<button type="button" data-view="${v}" title="${i?'列表':'网格'}视图" aria-label="${i?'列表':'网格'}视图" aria-pressed="${toolView===v}">${ic(v,'lg')}</button>`).join('')}
       </div>
     </div>
-
-    <div class="right">
-      <div class="ocean-panel">
-        <canvas class="ocean-preview" aria-hidden="true"></canvas>
-        <div class="ocean-caption">
-          <span><code>0101</code> 二进制深海游鱼画布</span>
-          <a class="link clickable" data-go="tool" data-id="flowzone">联动开启深海专注 ${ic('arrow-r','sm')}</a>
-        </div>
-      </div>
-      <div class="sec-h">${ic('spark')}在线效率套件（点击直接交互体验）</div>
-      <div class="recent">
-        ${tools.map(t => `
-          <a class="row clickable" data-go="tool" data-id="${t.id}">
-            <span class="ti">${ic(t.icon, 'sm')}</span>
-            <span class="tx">
-              <span class="k">${t.code} · ${t.category}</span>
-              <b>${t.name}</b> · ${t.cnName}
-            </span>
-            <span class="dt">在线可用</span>
-            ${ic('arrow-r','ic-arrow')}
-          </a>
-        `).join('')}
-      </div>
-    </div>
-  </div>
-
-  <div class="home-showcase">
-    <div class="bar" style="flex-wrap:wrap;margin-bottom:12px">
-      <div>
-        <div class="lbl-c">PORTFOLIO MATRIX · 效率四件套</div>
-        <h2 style="font-size:var(--fs-xl);margin-top:3px">四大高频场景作品总览</h2>
-      </div>
-      <span style="font-size:var(--fs-xs);color:var(--ink-3)">每款作品均配备「一键填入示例」与「PM 产品复盘卡片」</span>
-    </div>
-    ${renderBentoGrid(tools)}
-  </div>`;
+    <div id="launchers" class="launchers" data-layout="${toolView}">${tools.map(toolLink).join('')}</div>
+  </section>
+  <section aria-labelledby="notes-heading" class="journal">
+    <div class="section-heading"><h2 id="notes-heading">设计笔记</h2><a data-go="notes">查看全部</a></div>
+    ${journal([...PM_NOTES].reverse().slice(0,2))}
+  </section>`;
 }
 
 function pageWorks(){
-  const allTools = (window.LiteKitTools && window.LiteKitTools.TOOLS) || [];
-  const cats = ['all', ...new Set(allTools.map(t => t.category))];
-  const filtered = worksFilter === 'all' ? allTools : allTools.filter(t => t.category === worksFilter);
-
-  return `
-  <div class="crumb">${ic('chev-r')}<a class="clickable" data-go="home">首页</a><span style="color:var(--ink-4)">/</span>作品集 · Works</div>
-  <div class="bar" style="flex-wrap:wrap;align-items:flex-end">
-    <div>
-      <h1 class="page">LiteKit · 个人效率工具作品集</h1>
-      <p class="lead" style="margin-top:6px">围绕文字排版、视觉分享、文件隐私与沉浸专注四个日常刚需构建。全部免登录、内置演示素材、纯浏览器离线运行。</p>
-    </div>
+  const tools = LiteKitTools.TOOLS;
+  const cats = ['all', ...new Set(tools.map(t=>t.category))];
+  const shown = tools.filter(t=>worksFilter==='all'||t.category===worksFilter);
+  return `<h1 class="page">全部工具</h1>
+  <div class="filters" role="group" aria-label="按分类筛选工具">
+    ${cats.map(c=>`<button type="button" aria-pressed="${worksFilter===c}" data-works-filter="${c}">${c==='all'?'全部':c}</button>`).join('')}
   </div>
-
-  <div class="filter-pills" role="tablist" aria-label="按分类筛选作品">
-    ${cats.map(c => `
-      <button type="button" class="pill-btn ${worksFilter===c?'active':''}" data-works-filter="${escHtml(c)}">
-        ${c === 'all' ? `全部作品 (${allTools.length})` : escHtml(c)}
-      </button>
-    `).join('')}
-  </div>
-
-  ${renderBentoGrid(filtered)}
-
-  <div class="tbl-wrap" style="margin-top:6px">
-    <div class="scrollx">
-      <table class="tbl">
-        <thead>
-          <tr><th>编号</th><th>作品名称</th><th>核心解决痛点</th><th>原生技术方案</th><th>产品复盘</th></tr>
-        </thead>
-        <tbody>
-          ${allTools.map(t => `
-            <tr class="clickable" data-go="tool" data-id="${t.id}">
-              <td class="num">${t.code}</td>
-              <td><b style="color:var(--ink)">${t.name}</b> <span style="color:var(--ink-3)">· ${t.cnName}</span></td>
-              <td style="color:var(--ink-2)">${t.tagline}</td>
-              <td><span class="tag">${t.accentTag}</span></td>
-              <td><a class="link clickable" data-go="note" data-slug="${t.noteSlug}">查看复盘 ${ic('arrow-r','sm')}</a></td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-  </div>`;
+  <div class="catalog">${shown.map(t=>`<div class="catalog-row">
+    <a class="catalog-item" data-go="tool" data-id="${t.id}">${artwork(t.id)}
+      <div><h2>${copy[t.id][0]} <span>${t.name}</span></h2><p>${t.tagline}</p></div>
+    </a>
+    <a class="read" aria-label="${t.name} 设计笔记" data-go="note" data-slug="${t.noteSlug}">设计笔记</a>
+  </div>`).join('')}</div>`;
 }
 
 function pageTool(){
   if(!window.LiteKitTools) return page404();
   const html = window.LiteKitTools.renderToolPage(route.params.id);
-  return html || page404();
+  if(!html) return page404();
+  return `<div class="workspace-layout">
+    <nav class="tool-rail" aria-label="切换工具">
+      <div class="rail-label">常用工具</div>${toolNav(route.params.id)}
+    </nav>
+    <div class="workspace-body">${html}</div>
+  </div>`;
 }
 
 function pageNotes(){
   const cat = route.params.cat;
-  const rows = cat ? PM_NOTES.filter(n => n.topic === cat) : PM_NOTES;
-  const topics = [...new Set(PM_NOTES.map(n => n.topic))];
-
-  return `
-  <div class="crumb">${ic('chev-r')}<a class="clickable" data-go="home">首页</a><span style="color:var(--ink-4)">/</span>产品复盘 · Notes${cat?`<span style="color:var(--ink-4)">/</span>${escHtml(cat)}`:''}</div>
-  <h1 class="page">Notes · 产品痛点拆解与迭代复盘</h1>
-  <p class="lead">代码只是最终交付物，背后的「为什么做、砍掉了什么伪需求、打磨了哪些边缘体验」才是产品设计的核心。每篇复盘均与对应的在线工具互链。</p>
-
-  <div class="filter-pills">
-    <a class="pill-btn clickable ${!cat?'active':''}" data-go="notes">全部复盘 (${PM_NOTES.length})</a>
-    ${topics.map(tp => `
-      <a class="pill-btn clickable ${cat===tp?'active':''}" data-go="notes" data-cat="${escHtml(tp)}">${escHtml(tp)}</a>
-    `).join('')}
-  </div>
-
-  <div style="display:flex;flex-direction:column;gap:12px">
-    ${rows.map(n => `
-      <a class="card linkable clickable" data-go="note" data-slug="${n.slug}">
-        <div class="bar" style="align-items:flex-start;gap:14px">
-          <span class="ti" style="width:36px;height:36px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink)">${ic('bulb','lg')}</span>
-          <div style="flex:1;min-width:0">
-            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:5px">
-              <span class="tag doing">${n.toolCode} · ${n.topic}</span>
-              <span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-4)">${n.date}</span>
-              <span style="font-size:var(--fs-xs);color:var(--ink-4)">· ${n.readTime}</span>
-            </div>
-            <h3 style="font-size:var(--fs-lg);margin-bottom:6px">${n.title}</h3>
-            <div class="meta" style="color:var(--ink-2);line-height:1.65">${n.summary}</div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-              ${n.tags.map(tg => `<span class="tag">${ic('tag','sm')}${tg}</span>`).join('')}
-            </div>
-          </div>
-          <span style="flex:none;color:var(--accent-ink);font-size:var(--fs-sm);display:inline-flex;align-items:center;gap:4px;margin-top:4px">阅读全文 ${ic('arrow-r','ic-arrow')}</span>
-        </div>
-      </a>
-    `).join('')}
-  </div>`;
+  const rows = [...PM_NOTES].reverse().filter(n=>!cat||cat===n.topic);
+  const topics = ['',...new Set(PM_NOTES.map(n=>n.topic))];
+  return `<h1 class="page">设计笔记</h1>
+    <div class="filters" aria-label="按主题浏览">
+      ${topics.map(tp=>`<a data-go="notes" data-cat="${tp}" ${(cat||'')===tp?'aria-current="page"':''}>${tp||'全部'}</a>`).join('')}
+    </div>
+    ${rows.length?journal(rows):'<p>没有匹配的笔记。<a data-go="notes">查看全部笔记</a></p>'}`;
 }
 
 function pageNote(){
-  const slug = route.params.slug || 'cleanpaste-pm-review';
-  const idx = PM_NOTES.findIndex(x => x.slug === slug);
-  if(idx === -1) return page404();
-  const n = PM_NOTES[idx];
-  const prev = PM_NOTES[idx - 1];
-  const next = PM_NOTES[idx + 1];
-
-  return `
-  <div class="crumb">
-    ${ic('chev-r')}<a class="clickable" data-go="notes">产品复盘</a>
-    <span style="color:var(--ink-4)">/</span><span>${n.toolCode}</span>
-  </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-    <span class="tag done"><span class="d"></span>已上线复盘</span>
-    <span class="tag">${ic('cal','sm')}${n.date}</span>
-    <span class="tag">${n.topic}</span>
-    ${n.tags.map(t=>`<span class="tag">${ic('tag','sm')}${t}</span>`).join('')}
-  </div>
-  <h1 class="page">${n.title}</h1>
-  <p class="lead">${n.summary}</p>
-
-  <div class="card hl" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-    <div style="font-size:var(--fs-sm);color:var(--ink-2)">
-      <b>关联在线作品：</b>建议边玩实物边看复盘，直观对照每一处交互细节。
-    </div>
-    <a class="btn primary sm clickable" data-go="tool" data-id="${n.toolId}">${ic('play','sm')}打开关联工具 ${n.toolCode} ${ic('arrow-r','sm')}</a>
-  </div>
-
-  <div style="display:flex;flex-direction:column;gap:12px">
-    ${n.segs.map(([h, body], i) => `
-      <div class="seg ${i===0||i===1?'req':''}">
-        <span class="no">${i+1}</span>
-        <div class="bd">
-          <div class="h"><b>${h}</b></div>
-          <p>${body}</p>
-        </div>
-      </div>
-    `).join('')}
-  </div>
-
-  <div class="card plain" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:var(--fs-sm)">
-    ${prev ? `<a class="link clickable" data-go="note" data-slug="${prev.slug}">${ic('arrow-l','ic-arrow')}上一篇：${prev.toolCode} 复盘</a>` : `<a class="link clickable" data-go="notes">${ic('arrow-l','ic-arrow')}返回全部复盘列表</a>`}
-    ${next ? `<a class="link clickable" data-go="note" data-slug="${next.slug}">下一篇：${next.toolCode} 复盘${ic('arrow-r','ic-arrow')}</a>` : `<a class="link clickable" data-go="works">浏览全部在线作品${ic('arrow-r','ic-arrow')}</a>`}
-  </div>`;
+  const n=PM_NOTES.find(x=>x.slug===route.params.slug);
+  if(!n) return page404();
+  const i=PM_NOTES.indexOf(n), t=LiteKitTools.getTool(n.toolId);
+  const other=PM_NOTES[(i+PM_NOTES.length-1)%PM_NOTES.length];
+  return `<article class="reader">
+    <div class="crumb"><a data-go="notes">设计笔记</a> / ${t.name} <time>${n.date}</time></div>
+    <h1 class="page">${notesCopy[n.toolId]}</h1>
+    ${n.segs.map(([heading,body])=>`<h2>${heading}</h2><p>${body}</p>`).join('')}
+    <div class="endlinks"><a class="btn primary" data-go="tool" data-id="${t.id}">打开 ${t.name}</a>
+    <a data-go="note" data-slug="${other.slug}">下一篇 · ${LiteKitTools.getTool(other.toolId).name}</a></div>
+  </article>`;
 }
 
 function pageRoadmap(){
-  return `
-  <div class="crumb">${ic('chev-r')}<a class="clickable" data-go="home">首页</a><span style="color:var(--ink-4)">/</span>Roadmap</div>
-  <h1 class="page">Roadmap · 从 0 到 1 打造效率工具集的方法论</h1>
-  <p class="lead">不堆砌虚无缥缈的远期大饼，每个阶段都以「真实可交互、访客可当场验证」的线上交付物作为唯一通关标准。</p>
-  ${ROADMAP_STAGES.map(s => `
-    <div class="card ${s.current ? 'hl' : ''}">
-      <div class="bar" style="margin-bottom:8px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:11px">
-          <span style="width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:13px;font-weight:700;background:${s.current?'var(--accent)':'var(--bg-sunken)'};color:#fff">${s.code}</span>
-          <h3 style="margin:0">${s.name}</h3>
-        </div>
-        <span class="tag ${s.status==='done'?'done':'doing'}"><span class="d"></span>${s.status==='done'?'已交付上线':'持续迭代中'}</span>
-      </div>
-      <div class="meta" style="margin-bottom:11px;font-size:var(--fs-base);color:var(--ink-2)">${s.goal}</div>
-      <ul style="margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:8px">
-        ${s.criteria.map(c => `
-          <li style="display:flex;gap:9px;font-size:var(--fs-sm);color:var(--ink-2);line-height:1.6">
-            <span style="flex:none;margin-top:4px;color:var(--ok-dot)">${ic('check-sm','sm')}</span><span>${c}</span>
-          </li>
-        `).join('')}
-      </ul>
-      <div style="margin-top:13px;padding-top:11px;border-top:1px solid var(--line);display:flex;justify-content:flex-end">
-        <a class="link clickable" data-go="tool" data-id="${s.toolLink}">${s.toolLabel}${ic('arrow-r','ic-arrow')}</a>
-      </div>
-    </div>
-  `).join('')}`;
+  return `<article class="reader">
+    <div class="crumb"><a data-go="about">关于</a> / 开发过程</div>
+    <h1 class="page">从想法到工具</h1>
+    ${ROADMAP_STAGES.map(s=>`<h2>${s.name}</h2><p>${s.goal}</p>
+      <ul>${s.criteria.map(c=>`<li>${c}</li>`).join('')}</ul><a data-go="tool" data-id="${s.toolLink}">${s.toolLabel}</a>`).join('')}
+  </article>`;
 }
 
 function pageNow(){
-  return `
-  <div class="crumb">${ic('chev-r')}<a class="clickable" data-go="home">首页</a><span style="color:var(--ink-4)">/</span>Now</div>
-  <h1 class="page">Now · 近期聚焦与更新日志</h1>
-  <div class="card hl">
-    <div class="lbl-c" style="margin-bottom:6px">当前聚焦（2026.11）</div>
-    <div style="font-size:var(--fs-lg);line-height:1.6">完成 <b>LiteKit 效率四件套 V1.0</b> 全站整合上线，重点优化访客「前 30 秒免准备素材体验」与纯本地离线安全性。</div>
-  </div>
-  <div class="card">
-    <div class="lbl-c" style="margin-bottom:10px">近期版本里程碑</div>
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <div class="bar" style="padding-bottom:10px;border-bottom:1px dashed var(--line);flex-wrap:wrap">
-        <div><span class="tag done" style="margin-right:8px">v1.0</span><b>FlowZone 深海心流舱上线</b>：打通全站二进制游鱼沉浸模式与四轨 Web Audio 实时声景合成</div>
-        <span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-4)">2026-11-25</span>
-      </div>
-      <div class="bar" style="padding-bottom:10px;border-bottom:1px dashed var(--line);flex-wrap:wrap">
-        <div><span class="tag done" style="margin-right:8px">v0.9</span><b>SafePic 隐私水印压缩箱上线</b>：内置模拟校园卡样张与目标 KB 二分逼近压缩算法</div>
-        <span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-4)">2026-11-22</span>
-      </div>
-      <div class="bar" style="padding-bottom:10px;border-bottom:1px dashed var(--line);flex-wrap:wrap">
-        <div><span class="tag done" style="margin-right:8px">v0.8</span><b>SnapCard 灵感分享卡片台上线</b>：支持 6 款精选视觉主题、荧光笔重点语法与 2x PNG 导出</div>
-        <span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-4)">2026-11-20</span>
-      </div>
-      <div class="bar" style="flex-wrap:wrap">
-        <div><span class="tag done" style="margin-right:8px">v0.7</span><b>CleanPaste 文本净化排版台上线</b>：覆盖 AI 回复清洗、PDF 断行合并与中英自动空格</div>
-        <span style="font-family:var(--mono);font-size:var(--fs-xs);color:var(--ink-4)">2026-11-18</span>
-      </div>
-    </div>
+  return `<h1 class="page">更新记录</h1><div class="entries">
+    ${[...PM_NOTES].reverse().map(n=>`<a class="journal-entry" data-go="tool" data-id="${n.toolId}">
+    <span>${LiteKitTools.getTool(n.toolId).name}</span>
+    <strong>${copy[n.toolId][1]}</strong><time>${n.date}</time></a>`).join('')}
   </div>`;
+}
+
+function pageResume(){
+  return `<article class="reader">
+  <div class="crumb"><a data-go="about">关于</a> / 能力概览</div>
+  <h1 class="page">能力概览与作品索引</h1>
+  <p>这组工具记录了我从观察日常问题、设计界面到用浏览器原生技术实现功能的过程。</p>
+  ${LiteKitTools.TOOLS.map(t=>`<h2><a data-go="tool" data-id="${t.id}">${t.name}</a> · ${t.accentTag}</h2>
+    <p>${t.highlight}</p><a data-go="note" data-slug="${t.noteSlug}">${notesCopy[t.id]}</a>`).join('')}
+  </article>`;
 }
 
 function pageAbout(){
-  const principles = [
-    ['真痛点驱动，拒绝玩具式凑数', '每做一个工具前先问自己：我自己在日常学习、写材料、投简历时会不会高频打开用它？能替真实场景省下哪怕 2 分钟的工具，就有存在的价值。'],
-    ['30 秒零门槛，把尊重留给访客的时间', '不弹注册框、不设付费墙，且每个工具都准备好了贴近真实场景的「一键体验示例」。哪怕手头没有任何素材，点一下按钮也能立即看懂前因后果。'],
-    ['纯浏览器本地计算，守住隐私底线', '文字排版、证件照加水印、图片压缩全部调用浏览器本地 Canvas 与内存接口处理，0 字节上传云端，断网照常运行。'],
-    ['不仅交付可用成品，也公开思考过程', '通过 AI 协同能大幅缩短编码距离，但痛点定义、功能克制与边缘体验依然取决于人的判断。每款工具都附有完整复盘，诚实记录设计取舍。']
-  ];
-  return `
-  <div class="crumb">${ic('chev-r')}<a class="clickable" data-go="home">首页</a><span style="color:var(--ink-4)">/</span>About</div>
-  <h1 class="page">About · 关于个人数字实验室</h1>
-  <p class="lead">你好！这里是我的个人作品主场。作为一名热爱动手探索的构建者，我喜欢观察学习与日常工作里的摩擦点，借助 AI 协同与现代 Web 原生技术，把想法快速打磨成干净、顺手、好看的轻量级数字产品。</p>
-
-  <div class="card hl">
-    <div class="lbl-c" style="margin-bottom:10px">本站坚持的四条产品原则</div>
-    <ul style="margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:12px">
-      ${principles.map((p, i) => `
-        <li style="display:flex;gap:12px">
-          <span style="width:24px;height:24px;border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-family:var(--mono);font-size:12px;font-weight:700;margin-top:2px">${i+1}</span>
-          <span style="font-size:var(--fs-sm);color:var(--ink-2);line-height:1.68"><b style="color:var(--ink);font-size:var(--fs-base)">${p[0]}</b><br>${p[1]}</span>
-        </li>
-      `).join('')}
-    </ul>
-  </div>
-
-  <div class="card">
-    <div class="lbl-c" style="margin-bottom:6px">关于全站的「0/1 二进制深海游鱼」背景</div>
-    <div style="font-size:var(--fs-sm);color:var(--ink-2);line-height:1.75;border-left:3px solid var(--accent);padding-left:13px">
-      全站底层的动态背景由原生 2D Canvas 实时绘制：深海点阵之上，灰蓝色 <code>0</code> 与 <code>1</code> 汇聚成游动的鱼群。右上角支持随时暂停动画，并遵循系统级减少动态效果（<code>prefers-reduced-motion</code>）无障碍规范；在 <a class="link clickable" data-go="tool" data-id="flowzone">FlowZone 深海心流舱</a> 中，你还可以一键唤醒全屏深海沉浸专注模式。
-    </div>
-  </div>
-
-  <div class="card plain" style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-    <a class="link clickable" data-go="works">${ic('layers','sm')}浏览全部 4 款在线工具</a>
-    <a class="link clickable" data-go="notes">${ic('bulb','sm')}阅读 4 篇产品设计复盘</a>
-    <a class="link" href="./resume/">${ic('file','sm')}查看完整能力概览</a>
-  </div>`;
+  return `<article class="reader">
+    <h1 class="page">关于 LiteKit</h1>
+    <p>我经常从 PDF 里摘一段话，粘贴后才发现每行都多了一个回车。给报名照加完水印，又得找个地方把它压到 200 KB。LiteKit 收集的就是我自己会反复用到的小工具。</p>
+    <h2>文件留在哪里？</h2>
+    <p>排版、绘图和图片压缩都在当前浏览器完成。专注计时会在这台设备上记录进度和完成情况。清除网站数据也会清除这些记录。</p>
+    <h2>为什么有一片海？</h2>
+    <p>一开始，我让一群由 0 和 1 拼成的鱼在网页背后游动。后来加上了海浪和雨声，就有了 <a data-go="tool" data-id="flowzone">FlowZone</a>。右上角可以暂停动画，系统开启减少动态效果时，画面会保持静止。</p>
+    <div class="endlinks"><a data-go="resume">能力概览</a><a data-go="roadmap">开发过程</a><a data-go="now">更新记录</a></div>
+  </article>`;
 }
 
 function page404(){
-  const bad = route.bad ? escHtml(route.bad) : '';
-  return `
-  <div class="nf">
-    <div class="big">404</div>
-    <div style="font-size:var(--fs-lg);color:var(--ink-2)">${bad?`<span style="font-family:var(--mono)">${bad}</span> 未找到对应页面`:'这个地址不存在'}</div>
-    <div class="btns" style="justify-content:center">
-      <a class="btn primary clickable" data-go="home">${ic('arrow-l')}返回首页</a>
-      <a class="btn ghost clickable" data-go="works">${ic('layers')}浏览在线作品集</a>
-    </div>
-  </div>`;
+  return `<h1 class="page">404 · 找不到这个页面</h1><p><a data-go="home">返回首页</a></p>`;
 }
 
 /* ================= 核心渲染入口 ================= */
@@ -1156,12 +539,14 @@ function render(){
     note: pageNote,
     roadmap: pageRoadmap,
     now: pageNow,
+    resume: pageResume,
     about: pageAbout,
     '404': page404
   };
   const main = document.getElementById('main');
+  main.dataset.page=route.page;
   main.innerHTML = (map[route.page] || page404)();
-  main.classList.remove('fade'); void main.offsetWidth; main.classList.add('fade');
+
   decorateLinks(document.getElementById('navLinks'));
   decorateLinks(document.getElementById('side'));
   decorateLinks(main);
@@ -1174,28 +559,50 @@ function render(){
 /* ================= 抽屉与全局点击事件 ================= */
 const burger = document.getElementById('burger');
 const side = document.getElementById('side');
-const mobile = matchMedia('(max-width: 900px)');
+const mobile = matchMedia('(max-width: 760px)');
 
 function setDrawer(open){
   document.body.classList.toggle('drawer-open', open);
   burger.setAttribute('aria-expanded', String(open));
-  side.inert = mobile.matches && !open;
+  side.inert = !open;
+  document.getElementById('main').inert = open;
+  document.querySelector('.foot').inert = open;
+  document.querySelector('.nav').inert = open;
+  if(open) document.getElementById('close-menu').focus();
+  else if(side.contains?.(document.activeElement)) burger.focus();
 }
 mobile.addEventListener('change', () => setDrawer(false));
 
 document.addEventListener('click', (e)=>{
   if(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
 
+  const view = e.target.closest('[data-view]');
+  if(view){
+    toolView=view.dataset.view;
+    document.getElementById('launchers').dataset.layout=toolView;
+    document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b===view)));
+    try { localStorage.setItem('litekit-layout', toolView); } catch {}
+    return;
+  }
+  if(e.target.closest('[data-search]')){openSearch();lastFocus=e.target.closest('[data-search]');return;}
+  if(e.target.closest('#close-menu')){setDrawer(false);burger.focus();return;}
   const wf = e.target.closest('[data-works-filter]');
   if(wf){
     worksFilter = wf.dataset.worksFilter;
     render();
+    document.querySelector('[data-works-filter="'+worksFilter+'"]')?.focus({preventScroll:true});
     return;
   }
 
   const t = e.target.closest('[data-go]');
   if(t){
     e.preventDefault();
+    if(t.dataset.go==='tool' && route.page==='tool' && t.dataset.id===route.params.id){
+      // Selecting the active tool should not remount it or lose an edit.
+      closeSearch();
+      setDrawer(false);
+      return;
+    }
     const p = t.dataset.go;
     const params = {};
     if(t.dataset.slug) params.slug = t.dataset.slug;
@@ -1216,15 +623,15 @@ function getSearchIndex(){
     ...tools.map(t => ({
       type:'tool',
       t:`${t.name} · ${t.cnName}`,
-      d:`${t.category} · ${t.tagline} · ${t.keywords || ''}`,
+      d:t.tagline, keywords:t.keywords,
       go:'tool',
       id:t.id,
       icon:t.icon
     })),
     ...PM_NOTES.map(n => ({
       type:'note',
-      t:n.title,
-      d:`${n.topic} · ${n.tags.join(' ')} · ${n.summary}`,
+      t:notesCopy[n.toolId],
+      d:`${LiteKitTools.getTool(n.toolId).name} · ${n.topic}`,
       go:'note',
       slug:n.slug,
       icon:'bulb'
@@ -1236,20 +643,25 @@ function getSearchIndex(){
       go:'roadmap',
       icon:'map'
     })),
-    {type:'page', t:'作品集总览 · LiteKit Works', d:'浏览全部 4 款免登录在线效率工具', go:'works', icon:'layers'},
-    {type:'page', t:'Now · 近期更新日志', d:'查看版本里程碑与当前聚焦动态', go:'now', icon:'clock'},
-    {type:'page', t:'About · 关于本站与造物原则', d:'了解真痛点驱动与纯本地隐私安全设计', go:'about', icon:'info'}
+    ...NAV.concat([{k:'now',t:'更新记录'},{k:'resume',t:'能力概览'},{k:'roadmap',t:'开发过程'}]).map(n=>({
+      type:'page', t:n.t, d:'LiteKit', go:n.k, icon:'file'
+    }))
   ];
 }
-
-const GRP_ORDER = ['tool', 'note', 'roadmap', 'page'];
-const GRP_NAME = {tool:'在线效率工具（点开即用）', note:'产品设计复盘', roadmap:'造物演进阶段', page:'站点门户页面'};
+const GRP_ORDER = ['tool','note','roadmap','page'];
+const GRP_NAME = {tool:'工具', note:'设计笔记', roadmap:'开发过程', page:'页面'};
 
 const ov = document.getElementById('overlay');
 const qEl = document.getElementById('q');
 const ovList = document.getElementById('ovList');
 
+let lastFocus;
 function openSearch(){
+  if(ov.classList.contains('show')||document.body.classList.contains('zen-ocean')) return;
+  setDrawer(false);
+  lastFocus = document.activeElement;
+  document.getElementById('screen').inert=true;
+  document.body.classList.add('searching');
   ov.classList.add('show');
   qEl.value = '';
   paintSearch('');
@@ -1258,14 +670,18 @@ function openSearch(){
 function closeSearch(){
   if(!ov.classList.contains('show')) return;
   ov.classList.remove('show');
-  document.getElementById('searchBtn').focus();
+  document.getElementById('screen').inert=false;
+  document.body.classList.remove('searching');
+  if(lastFocus?.isConnected && lastFocus!==document.body) lastFocus.focus({preventScroll:true});
+  else (document.querySelector('[data-search]')||document.getElementById('searchBtn')).focus();
 }
 function paintSearch(kw){
   const all = getSearchIndex();
   const k = kw.trim().toLowerCase();
-  const hits = k ? all.filter(i=>(i.t+' '+i.d).toLowerCase().includes(k)) : all.slice(0, 7);
+  ovList.scrollTop = 0;
+  const hits = k ? all.filter(i=>(i.t+' '+i.d+' '+(i.keywords||'')).toLowerCase().includes(k)) : all.filter(i=>i.type==='tool' || i.type==='note');
   if(!hits.length){
-    ovList.innerHTML = `<div class="ov-none">${ic('search')}<div style="margin-top:8px">没有找到与「${escHtml(kw)}」相关的工具或复盘。</div></div>`;
+    ovList.innerHTML = `<div class="ov-none">${ic('search')}<div style="margin-top:8px">没有找到与「${escHtml(kw)}」相关的结果。</div></div>`;
     return;
   }
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -1278,16 +694,25 @@ function paintSearch(kw){
     if(!sub.length) return;
     html += `<div class="ov-grp">${GRP_NAME[g]}</div>`;
     html += sub.map(h=>`<button type="button" class="ov-item" data-go="${h.go}" ${h.slug?`data-slug="${h.slug}"`:''} ${h.id?`data-id="${h.id}"`:''}>
-      <span class="ti">${ic(h.icon,'sm')}</span>
+      <span class="ti">${h.type==='tool'?artwork(h.id):ic(h.icon,'sm')}</span>
       <span><span class="t">${mk(h.t)}</span><br><span class="d">${mk(h.d)}</span></span>
-      ${ic('arrow-r','ic-arrow')}</button>`).join('');
+      </button>`).join('');
   });
   ovList.innerHTML = html;
 }
 
+document.getElementById('searchClose').addEventListener('click',closeSearch);
 document.getElementById('searchBtn').addEventListener('click', openSearch);
 qEl.addEventListener('input', e=>paintSearch(e.target.value));
 document.addEventListener('keydown', e=>{
+  if(e.isComposing) return;
+  if(e.key==='Tab' && (ov.classList.contains('show')||document.body.classList.contains('drawer-open'))){
+    const controls=ov.classList.contains('show')
+      ? [qEl,document.getElementById('searchClose'),...ovList.querySelectorAll('.ov-item')]
+      : [document.getElementById('close-menu'),...side.querySelectorAll('a')];
+    if(e.shiftKey && document.activeElement===controls[0]) {e.preventDefault();controls.at(-1).focus();}
+    else if(!e.shiftKey && document.activeElement===controls.at(-1)) {e.preventDefault();controls[0].focus();}
+  }
   if(e.key==='Escape'){
     if(ov.classList.contains('show')){ closeSearch(); return; }
     if(document.body.classList.contains('zen-ocean') && window.LiteKitTools){

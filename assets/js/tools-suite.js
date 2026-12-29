@@ -14,11 +14,11 @@
       id: 'cleanpaste',
       code: 'TK-01',
       name: 'CleanPaste',
-      cnName: 'AI 与 PDF 文本净化排版台',
+      cnName: '文本整理',
       shortTag: '排版',
       category: '文本工作流',
       badge: '高频刚需',
-      tagline: '一键清除 AI 星号井号、合并 PDF 断行、自动补齐中英文空格',
+      tagline: '清理 Markdown 标记、合并 PDF 断行，补齐中英文间的空格。',
       pain: '从大模型对话框或 PDF 文献复制文字贴到微信、飞书、简历时，满屏 **星号**、莫名断行与中英粘连，手动逐行删改极其耗时。',
       highlight: '3 大办公预设 · 5 项独立规则开关 · 毫秒级清理计数统计',
       accentTag: '排版规则引擎',
@@ -35,13 +35,13 @@
       id: 'snapcard',
       code: 'TK-02',
       name: 'SnapCard',
-      cnName: '极简金句与灵感分享卡片台',
+      cnName: '文字卡片',
       shortTag: '成图',
       category: '视觉美化',
       badge: '颜值担当',
-      tagline: '输入文字实时渲染高质感渐变/磨砂/终端分享卡，支持荧光笔重点划线',
+      tagline: '输入一段文字，选择主题和画幅，导出 PNG 卡片。',
       pain: '看到好句子、读书笔记或灵感摘录想发小红书与朋友圈，直接截图太粗糙，打开专业设计软件调排版又太繁琐。',
-      highlight: '6 款精选视觉主题 · ==重点荧光笔== 语法 · 2x 视网膜级高清导出',
+      highlight: '6 款主题 · ==重点荧光笔== 语法 · 2x 视网膜级高清导出',
       accentTag: 'Canvas 2D 排版',
       noteSlug: 'snapcard-pm-review',
       icon: 'spark',
@@ -56,11 +56,11 @@
       id: 'safepic',
       code: 'TK-03',
       name: 'SafePic',
-      cnName: '纯本地证件水印与网申压缩箱',
+      cnName: '图片处理',
       shortTag: '隐私',
       category: '隐私与文件',
       badge: '零上传安全',
-      tagline: '100% 离线铺满防盗斜向水印 + 二分法精准压缩图片至网申限定 KB',
+      tagline: '为照片添加水印，按文件大小要求压缩图片。',
       pain: '网申报名、租房或入职提交身份证/学生证时，既怕上传到陌生网站泄露隐私，又常被「图片必须小于 200KB」卡住。',
       highlight: '0 字节网络上传 · 内置模拟校园卡样张 · 目标体积二分逼近压缩',
       accentTag: '离线二进制压缩',
@@ -77,11 +77,11 @@
       id: 'flowzone',
       code: 'TK-04',
       name: 'FlowZone',
-      cnName: '深海白噪音混音与心流专注舱',
+      cnName: '专注计时',
       shortTag: '专注',
       category: '专注空间',
       badge: '全站深海联动',
-      tagline: 'Web Audio 四轨实时合成环境音 + 联动全站二进制游鱼沉浸态 + 心流小票',
+      tagline: '设定专注时长，自由混合海浪、夜雨、篝火和双耳音。',
       pain: '宿舍与开放工位嘈杂易分心，白噪音 App 需下载注册，普通网页番茄钟切走标签页就看不见且缺乏成就反馈。',
       highlight: '4 轨零体积程序化声景 · 全屏深海游鱼沉浸 · 画中画悬浮窗与小票打印',
       accentTag: 'Web Audio + PiP',
@@ -96,21 +96,30 @@
     }
   ];
 
+  function markChoice(button, chosen) {
+    button.classList.toggle('active', chosen);
+    button.setAttribute('aria-pressed', String(chosen));
+  }
+
   function getTool(id) {
     return TOOLS.find(t => t.id === String(id || '').toLowerCase()) || null;
   }
 
   /* ---------------- 2. 全局轻提示 Toast ---------------- */
   let toastTimer = 0;
-  function toast(msg) {
+  function toast(msg, tone='ok') {
     let el = document.getElementById('tk-toast');
     if (!el) {
       el = document.createElement('div');
       el.id = 'tk-toast';
       el.className = 'tk-toast';
+      el.setAttribute('role','status');
+      el.setAttribute('aria-live','polite');
+      el.setAttribute('aria-atomic','true');
       document.body.appendChild(el);
     }
-    el.innerHTML = `${ic('check-sm', 'sm')}<span>${esc(msg)}</span>`;
+    el.dataset.tone = tone;
+    el.innerHTML = `${ic(tone==='warn'?'alert':'check-sm', 'sm')}<span>${esc(msg)}</span>`;
     el.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
@@ -127,9 +136,11 @@
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      document.execCommand('copy');
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch { /* Browser denied copying. */ }
       ta.remove();
-      toast(okMsg || '已复制到剪贴板');
+      if (copied) toast(okMsg || '已复制到剪贴板');
+      else toast('复制未成功，请手动选择结果并复制。','warn');
     }
   }
 
@@ -142,32 +153,21 @@
     const next = TOOLS[(idx + 1) % TOOLS.length];
 
     return `
-      <div class="crumb">
-        ${ic('chev-r')}<a class="clickable" data-go="home">首页</a>
-        <span style="color:var(--ink-4)">/</span><a class="clickable" data-go="works">作品集</a>
-        <span style="color:var(--ink-4)">/</span><span>${t.code} · ${t.name}</span>
-      </div>
-
+      <div class="crumb"><a data-go="home">首页</a> / <a data-go="works">全部工具</a> / ${t.name}</div>
       <div class="tool-header">
         <div>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
-            <span class="tag doing"><span class="d"></span>${t.code} · ${t.category}</span>
-            <span class="tag done">${t.badge}</span>
-            <span class="tag">${t.accentTag}</span>
-          </div>
-          <h1 class="page">${t.name} — ${t.cnName}</h1>
-          <p class="lead" style="margin-top:5px">${t.tagline}</p>
+          <h1 class="page">${t.cnName} <span>${t.name}</span></h1>
+          <p class="lead" style="margin-top:8px">${t.tagline}</p>
         </div>
         <div class="tool-header-actions">
-          <button type="button" class="btn ghost sm" id="tkDemoTrigger">${ic('spark', 'sm')}一键填入演示素材</button>
-          <button type="button" class="btn ghost sm" id="tkPmToggle" aria-expanded="false">${ic('bulb', 'sm')}💡 PM 产品思考卡</button>
+          <button type="button" class="btn ghost sm" id="tkPmToggle" aria-expanded="false" aria-controls="tkPmDrawer">${ic('bulb','sm')}设计思路</button>
         </div>
       </div>
 
       <div class="pm-drawer" id="tkPmDrawer">
         <div class="bar" style="flex-wrap:wrap">
-          <span style="font-size:var(--fs-sm);font-weight:600;color:var(--ink)">${ic('bulb', 'sm')} 为什么做 ${t.name}？（产品设计三问）</span>
-          <a class="link clickable" data-go="note" data-slug="${t.noteSlug}" style="font-size:var(--fs-xs)">阅读完整迭代复盘长文 ${ic('arrow-r', 'sm')}</a>
+          <span style="font-size:var(--fs-sm);font-weight:600;color:var(--ink)">${ic('bulb', 'sm')} 为什么做 ${t.name}？</span>
+          <a class="link clickable" data-go="note" data-slug="${t.noteSlug}" style="font-size:var(--fs-xs)">阅读设计笔记 </a>
         </div>
         <div class="pm-grid">
           ${t.pmCards.map(([title, desc]) => `
@@ -180,10 +180,10 @@
         ${renderWorkspaceMarkup(t.id)}
       </div>
 
-      <div class="card plain" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;font-size:var(--fs-sm)">
-        <a class="link clickable" data-go="tool" data-id="${prev.id}">${ic('arrow-l', 'ic-arrow')}上一款：${prev.name}（${prev.shortTag}）</a>
-        <a class="link clickable" data-go="works">${ic('layers', 'sm')}返回作品集总览</a>
-        <a class="link clickable" data-go="tool" data-id="${next.id}">下一款：${next.name}（${next.shortTag}）${ic('arrow-r', 'ic-arrow')}</a>
+      <div class="card plain tool-cycle">
+        <a class="link clickable" data-go="tool" data-id="${prev.id}">${prev.name}（${prev.shortTag}）</a>
+        <a class="link clickable" data-go="works">${ic('layers', 'sm')}全部工具</a>
+        <a class="link clickable" data-go="tool" data-id="${next.id}">${next.name}（${next.shortTag}）</a>
       </div>
     `;
   }
@@ -204,38 +204,34 @@
   const CP_SAMPLES = {
     ai: {
       rules: { stripMd: true, fixPdfWrap: false, panguSpace: true, cleanBlank: true, normPunct: true },
-      text: `### 一、本周产品迭代核心结论
+      text: `### 周末徒步计划
 
-根据最新的 **用户体验走查报告**，首屏改版后取得了以下进展：
+**周六上午9点**在地铁站集合，沿河边小路走到北岸。
 
-1. **核心转化率提升**：新访客在30秒内的互动点击率从18.5%提升至46.2%，验证了\`免登录示例体验\`的有效性；
-2. **高频反馈收敛**：完成了CleanPaste与SafePic两个模块的细节打磨，累计修复了12个边缘排版Bug；
+- 带好水和午餐。
+- 把路线PDF存到手机，山里信号不好。
 
 
-*   下一步计划：联动 \`binary-ocean.js\` 上线 **FlowZone深海心流舱**，详情参考 [内部设计稿](https://asdas2345.asia/#/works) 。
-
-> 备注：所有工具均保持 0字节服务端上传，确保100%本地隐私安全！`
+> 如果下雨，改到周日同一时间。`
     },
     pdf: {
       rules: { stripMd: true, fixPdfWrap: true, panguSpace: true, cleanBlank: true, normPunct: true },
-      text: `在现代 Web 工具产品设计中，访客首屏 30 秒的认知负
-荷直接决定了 75% 以上的留存意愿。大量实证研究表
-明，去除非必要的账号注册拦截与 server-
-side 上传等待，能够显著降低用户的初次尝
-试阻力。
+      text: `抹香鲸在深海中寻找食物时，会发出一连串短促的声
+音。声音遇到周围物体，反射回来，鲸便能借此了解
+附近的环境。
 
-与此同时，在跨平台文档协作（如从 PDF 论文或 AI 对
-话框摘录内容到即时通讯工具）时，硬回车断行与中英字符粘连会造成平均每次 90 秒的手动排版损耗。`
+研究人员把水下麦克风固定在海底，通过分析这些声
+音随时间的变化，观察鲸群的活动。`
     },
     resume: {
       rules: { stripMd: true, fixPdfWrap: false, panguSpace: true, cleanBlank: true, normPunct: true },
-      text: `### 个人项目经历
-* **LiteKit效率工具集（独立产品策划&开发）**
-- 针对日常学习办公4大痛点,借助AI协同在1周内完成从需求拆解、交互设计到GitHub部署全流程.
-* 使用Canvas2D与WebAudioAPI实现纯前端离线架构,首屏加载耗时<0.8秒,实现0服务器运维成本;
+      text: `### 本周工作
+
+- **文字整理**：检查PDF段落合并的效果,保留列表和小标题。
+- **图片处理**：为PNG图片添加了水印预览。
 
 
-- 内置一键Demo体验机制与4篇完整PM复盘文档,提升HR与面试官浏览效率50%以上.`
+下周计划：在iPhone上检查小屏幕的显示效果。`
     }
   };
 
@@ -243,52 +239,52 @@ side 上传等待，能够显著降低用户的初次尝
     return `
       <div class="tool-toolbar">
         <div class="preset-group">
-          <span class="lbl-c" style="margin-right:4px">场景预设：</span>
-          <button type="button" class="chip active" data-cp-preset="ai">🤖 AI 回复转微信/飞书</button>
-          <button type="button" class="chip" data-cp-preset="pdf">📄 PDF 论文断行修复</button>
-          <button type="button" class="chip" data-cp-preset="resume">📝 简历/周报排版规范</button>
+          <span class="lbl-c" style="margin-right:4px">场景</span>
+          <button type="button" class="chip active" data-cp-preset="ai">AI 回复</button>
+          <button type="button" class="chip" data-cp-preset="pdf">PDF 段落</button>
+          <button type="button" class="chip" data-cp-preset="resume">简历与周报</button>
         </div>
         <div class="preset-group">
-          <button type="button" class="chip demo-chip" id="cpCycleDemo">${ic('spark', 'sm')}切换脏乱文本示例</button>
+          <button type="button" class="chip demo-chip" id="cpCycleDemo">${ic('spark', 'sm')}换个示例</button>
           <button type="button" class="chip" id="cpClearBtn">清空</button>
         </div>
       </div>
 
       <div class="rule-bar">
-        <label class="sw-label"><input type="checkbox" id="cpRuleMd" checked />清除 Markdown 星号/井号/反引号</label>
-        <label class="sw-label"><input type="checkbox" id="cpRulePdf" />合并 PDF 跨行硬断行</label>
-        <label class="sw-label"><input type="checkbox" id="cpRulePangu" checked />中英文与数字自动加空格</label>
-        <label class="sw-label"><input type="checkbox" id="cpRuleBlank" checked />压缩多余空行与行尾空格</label>
-        <label class="sw-label"><input type="checkbox" id="cpRulePunct" checked />统一列表符号与中英标点</label>
+        <label class="sw-label"><input type="checkbox" id="cpRuleMd" checked />清除 Markdown 标记</label>
+        <label class="sw-label"><input type="checkbox" id="cpRulePdf" />合并 PDF 断行</label>
+        <label class="sw-label"><input type="checkbox" id="cpRulePangu" checked />补齐中英文空格</label>
+        <label class="sw-label"><input type="checkbox" id="cpRuleBlank" checked />清理多余空行</label>
+        <label class="sw-label"><input type="checkbox" id="cpRulePunct" checked />统一列表和标点</label>
       </div>
 
       <div class="split-pane">
         <div class="pane-box">
           <div class="pane-head">
-            <span><b>原始脏乱文本</b>（支持直接粘贴 AI 回复或 PDF 段落）</span>
+            <span><b>原文</b></span>
             <span id="cpInCount" style="font-family:var(--mono)">0 字</span>
           </div>
-          <textarea class="tk-textarea" id="cpInput" placeholder="在此粘贴带有 **星号**、### 井号、PDF 断行或中英粘连的原始文本…"></textarea>
+          <textarea class="tk-textarea" id="cpInput" aria-label="原文" placeholder="在此粘贴带有 **星号**、### 井号、PDF 断行或中英粘连的原始文本…"></textarea>
         </div>
 
         <div class="pane-box">
           <div class="pane-head">
-            <span><b style="color:var(--ok-ink)">净化后干净文本</b>（可直接粘贴至微信、飞书、Word）</span>
+            <span><b style="color:var(--ok-ink)">整理结果</b></span>
             <span id="cpOutCount" style="font-family:var(--mono)">0 字</span>
           </div>
-          <textarea class="tk-textarea readonly-out" id="cpOutput" readonly placeholder="净化结果将实时显示在这里…"></textarea>
+          <textarea class="tk-textarea readonly-out" id="cpOutput" aria-label="整理结果" readonly placeholder="净化结果将实时显示在这里…"></textarea>
         </div>
       </div>
 
       <div class="telemetry-bar">
         <div class="telemetry-metrics" id="cpMetrics">
-          <span>清除格式符 <b>0</b> 处</span>
+          <span>清除标记 <b>0</b> 处</span>
           <span>合并断行 <b>0</b> 处</span>
-          <span>补齐中英空格 <b>0</b> 处</span>
+          <span>补齐空格 <b>0</b> 处</span>
         </div>
         <div class="preset-group">
           <button type="button" class="btn ghost sm" id="cpDownloadBtn">${ic('download', 'sm')}导出 .txt</button>
-          <button type="button" class="btn primary sm" id="cpCopyBtn">${ic('copy', 'sm')}一键复制净版文本</button>
+          <button type="button" class="btn primary sm" id="cpCopyBtn">${ic('copy', 'sm')}复制结果</button>
         </div>
       </div>
     `;
@@ -396,6 +392,7 @@ side 上传等待，能够显著降低用户的初次尝
 
     const order = ['ai', 'pdf', 'resume'];
     let curIdx = 0;
+    let edited = false;
 
     function currentRules() {
       return {
@@ -409,22 +406,33 @@ side 上传等待，能够显著降低用户的初次尝
 
     function refresh() {
       const raw = input.value;
+      presetBtns.forEach(btn => {
+        const rules = CP_SAMPLES[btn.dataset.cpPreset].rules;
+        markChoice(btn, btn.dataset.cpPreset === order[curIdx] &&
+          Object.keys(rules).every(key => ruleEls[key].checked === rules[key]));
+      });
       const res = runCleanPasteEngine(raw, currentRules());
       output.value = res.text;
+      const empty = !res.text.trim();
+      document.getElementById('cpCopyBtn').disabled = empty;
+      document.getElementById('cpDownloadBtn').disabled = empty;
+      document.getElementById('cpClearBtn').disabled = !raw;
       inCount.textContent = `${raw.length} 字符`;
       outCount.textContent = `${res.text.length} 字符`;
       metrics.innerHTML = `
-        <span>清除格式符 <b>${res.mdRemoved}</b> 处</span>
+        <span>清除标记 <b>${res.mdRemoved}</b> 处</span>
         <span>合并断行 <b>${res.wrapsMerged}</b> 处</span>
-        <span>补齐中英空格 <b>${res.spacesAdded}</b> 处</span>
+        <span>补齐空格 <b>${res.spacesAdded}</b> 处</span>
       `;
     }
 
     function applyPreset(key, loadSample) {
       const cfg = CP_SAMPLES[key] || CP_SAMPLES.ai;
-      presetBtns.forEach(b => b.classList.toggle('active', b.dataset.cpPreset === key));
       Object.keys(cfg.rules).forEach(k => { ruleEls[k].checked = cfg.rules[k]; });
-      if (loadSample) input.value = cfg.text;
+      if (loadSample) {
+        input.value = cfg.text;
+        edited = false;
+      }
       refresh();
     }
 
@@ -432,37 +440,36 @@ side 上传等待，能够显著降低用户的初次尝
       btn.addEventListener('click', () => {
         const key = btn.dataset.cpPreset;
         curIdx = Math.max(0, order.indexOf(key));
-        applyPreset(key, true);
-        toast(`已切换至「${btn.textContent.trim()}」并载入示例`);
+        applyPreset(key, !edited);
+        toast(edited ? '排版规则已切换，原文已保留' : '已切换示例和排版规则');
       });
     });
 
     Object.values(ruleEls).forEach(el => el.addEventListener('change', refresh));
-    input.addEventListener('input', refresh);
+    input.addEventListener('input', () => { edited=true; refresh(); });
 
     const cycleDemo = () => {
       curIdx = (curIdx + 1) % order.length;
       applyPreset(order[curIdx], true);
-      toast('已填入新一组脏乱文本示例');
+      toast('已载入新示例');
     };
 
     document.getElementById('cpCycleDemo').addEventListener('click', cycleDemo);
-    const topDemo = document.getElementById('tkDemoTrigger');
-    if (topDemo) topDemo.onclick = cycleDemo;
 
     document.getElementById('cpClearBtn').addEventListener('click', () => {
       input.value = '';
+      edited = true;
       refresh();
       input.focus();
     });
 
     document.getElementById('cpCopyBtn').addEventListener('click', () => {
-      if (!output.value.trim()) { toast('当前没有可复制的文本'); return; }
-      copyText(output.value, '已复制净化后的干净文本');
+      if (!output.value.trim()) { toast('当前没有可复制的文本','warn'); return; }
+      copyText(output.value, '已复制整理结果');
     });
 
     document.getElementById('cpDownloadBtn').addEventListener('click', () => {
-      if (!output.value.trim()) { toast('当前内容为空'); return; }
+      if (!output.value.trim()) { toast('当前内容为空','warn'); return; }
       const blob = new Blob([output.value], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -553,27 +560,27 @@ side 上传等待，能够显著降低用户的初次尝
         <div class="snap-controls">
           <div class="ctrl-group">
             <div class="ctrl-label">
-              <span>卡片标题（可选）</span>
-              <button type="button" class="chip demo-chip" id="scNextQuote">${ic('spark', 'sm')}换一组灵感金句</button>
+              <span>标题（选填）</span>
+              <button type="button" class="chip demo-chip" id="scNextQuote">${ic('spark', 'sm')}换个示例</button>
             </div>
-            <input type="text" class="tk-input" id="scTitle" value="${esc(SC_QUOTES[0].title)}" placeholder="输入小标题（留空则隐藏）" />
+            <input type="text" class="tk-input" id="scTitle" aria-label="卡片标题" value="${esc(SC_QUOTES[0].title)}" placeholder="输入小标题（留空则隐藏）" />
           </div>
 
           <div class="ctrl-group">
             <div class="ctrl-label">
-              <span>正文内容（用 <code>==文字==</code> 标记荧光笔重点）</span>
-              <button type="button" class="chip" id="scMarkHighlight">🖍️ 选中文字加高亮</button>
+              <span>正文（用 <code>==文字==</code> 高亮）</span>
+              <button type="button" class="chip" id="scMarkHighlight">切换高亮</button>
             </div>
-            <textarea class="tk-textarea" id="scBody" style="min-height:150px">${esc(SC_QUOTES[0].body)}</textarea>
+            <textarea class="tk-textarea" id="scBody" aria-label="卡片正文" style="min-height:150px">${esc(SC_QUOTES[0].body)}</textarea>
           </div>
 
           <div class="ctrl-group">
             <div class="ctrl-label"><span>署名与出处</span></div>
-            <input type="text" class="tk-input" id="scAuthor" value="${esc(SC_QUOTES[0].author)}" placeholder="例如：@你的名字 · 读书摘录" />
+            <input type="text" class="tk-input" id="scAuthor" aria-label="署名与出处" value="${esc(SC_QUOTES[0].author)}" placeholder="例如：@你的名字 · 读书摘录" />
           </div>
 
           <div class="ctrl-group">
-            <div class="ctrl-label"><span>精选视觉主题</span></div>
+            <div class="ctrl-label"><span>主题</span></div>
             <div class="theme-swatches">
               ${SC_THEMES.map((th, i) => `
                 <button type="button" class="swatch-btn ${i === 0 ? 'active' : ''}" data-sc-theme="${th.id}">
@@ -585,7 +592,7 @@ side 上传等待，能够显著降低用户的初次尝
           </div>
 
           <div class="ctrl-group">
-            <div class="ctrl-label"><span>社交平台画幅比例</span></div>
+            <div class="ctrl-label"><span>画幅比例</span></div>
             <div class="preset-group">
               <button type="button" class="chip active" data-sc-ratio="auto">自适应高度</button>
               <button type="button" class="chip" data-sc-ratio="3:4">小红书 3:4</button>
@@ -597,30 +604,30 @@ side 上传等待，能够显著降低用户的初次尝
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
             <div class="ctrl-group">
               <div class="ctrl-label"><span>正文字号</span><span class="val" id="scFontVal">22px</span></div>
-              <input type="range" class="tk-range" id="scFontSize" min="17" max="30" value="22" />
+              <input type="range" class="tk-range" id="scFontSize" aria-label="正文字号" min="17" max="30" value="22" />
             </div>
             <div class="ctrl-group">
-              <div class="ctrl-label"><span>画布呼吸边距</span><span class="val" id="scPadVal">48px</span></div>
-              <input type="range" class="tk-range" id="scPadding" min="28" max="76" value="48" />
+              <div class="ctrl-label"><span>画布边距</span><span class="val" id="scPadVal">48px</span></div>
+              <input type="range" class="tk-range" id="scPadding" aria-label="画布边距" min="28" max="76" value="48" />
             </div>
           </div>
 
           <div class="rule-bar" style="padding:8px 12px">
-            <label class="sw-label"><input type="checkbox" id="scShowDate" checked />显示日期角标</label>
+            <label class="sw-label"><input type="checkbox" id="scShowDate" checked />显示日期</label>
             <label class="sw-label"><input type="checkbox" id="scShowCount" checked />显示字数统计</label>
-            <label class="sw-label"><input type="checkbox" id="scShowBrand" checked />底部极简水印</label>
+            <label class="sw-label"><input type="checkbox" id="scShowBrand" checked />品牌水印</label>
           </div>
         </div>
 
         <div class="snap-stage">
           <div class="snap-canvas-wrap">
-            <canvas id="scCanvas" width="1080" height="1080"></canvas>
+            <canvas id="scCanvas" aria-label="文字卡片预览" width="1080" height="1080"></canvas>
           </div>
           <div class="telemetry-bar" style="width:100%">
-            <span id="scResolutionInfo" style="font-family:var(--mono)">输出尺寸：-- × -- px (Retina 2x)</span>
+            <span id="scResolutionInfo" style="font-family:var(--mono)">输出尺寸待计算</span>
             <div class="preset-group">
-              <button type="button" class="btn ghost sm" id="scCopyImgBtn">${ic('copy', 'sm')}复制高清图片</button>
-              <button type="button" class="btn primary sm" id="scDownloadImgBtn">${ic('download', 'sm')}下载 PNG 原图</button>
+              <button type="button" class="btn ghost sm" id="scCopyImgBtn">${ic('copy', 'sm')}复制图片</button>
+              <button type="button" class="btn primary sm" id="scDownloadImgBtn">${ic('download', 'sm')}下载 PNG</button>
             </div>
           </div>
         </div>
@@ -748,7 +755,7 @@ side 上传等待，能够显著降低用户的初次尝
 
       canvas.width = logicalW * scale;
       canvas.height = logicalH * scale;
-      resInfo.textContent = `输出尺寸：${canvas.width} × ${canvas.height} px (2x 高清)`;
+      resInfo.textContent = `${canvas.width} × ${canvas.height} px`;
 
       ctx.save();
       ctx.scale(scale, scale);
@@ -902,7 +909,7 @@ side 上传等待，能够显著降低用户的初次尝
     document.querySelectorAll('[data-sc-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
         curTheme = SC_THEMES.find(t => t.id === btn.dataset.scTheme) || SC_THEMES[0];
-        document.querySelectorAll('[data-sc-theme]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sc-theme]').forEach(b => markChoice(b, b === btn));
         drawCard();
       });
     });
@@ -910,7 +917,7 @@ side 上传等待，能够显著降低用户的初次尝
     document.querySelectorAll('[data-sc-ratio]').forEach(btn => {
       btn.addEventListener('click', () => {
         curRatio = btn.dataset.scRatio;
-        document.querySelectorAll('[data-sc-ratio]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sc-ratio]').forEach(b => markChoice(b, b === btn));
         drawCard();
       });
     });
@@ -929,9 +936,9 @@ side 上传等待，能够显著降低用户的初次尝
           : `==${sel}==`;
         bodyEl.value = val.slice(0, start) + toggled + val.slice(end);
         drawCard();
-        toast('已切换选中文字的荧光笔高亮');
+        toast('已切换选中文字的高亮');
       } else {
-        toast('请先在文本框中鼠标划选一段要高亮的文字');
+        toast('请先选中一段正文','warn');
         bodyEl.focus();
       }
     });
@@ -944,14 +951,12 @@ side 上传等待，能够显著降低用户的初次尝
       authorEl.value = q.author;
       // 顺便切换一个好看主题演示视觉张力
       curTheme = SC_THEMES[quoteIdx % SC_THEMES.length];
-      document.querySelectorAll('[data-sc-theme]').forEach(b => b.classList.toggle('active', b.dataset.scTheme === curTheme.id));
+      document.querySelectorAll('[data-sc-theme]').forEach(b => markChoice(b, b.dataset.scTheme === curTheme.id));
       drawCard();
       toast(`已切换灵感金句与「${curTheme.name}」主题`);
     };
 
     document.getElementById('scNextQuote').addEventListener('click', cycleQuote);
-    const topDemo = document.getElementById('tkDemoTrigger');
-    if (topDemo) topDemo.onclick = cycleQuote;
 
     document.getElementById('scDownloadImgBtn').addEventListener('click', () => {
       const a = document.createElement('a');
@@ -976,7 +981,7 @@ side 上传等待，能够显著降低用户的初次尝
           a.href = URL.createObjectURL(blob);
           a.download = `snapcard-${curTheme.id}.png`;
           a.click();
-          toast('当前浏览器限制剪贴板写图，已自动为您下载 PNG');
+          toast('当前浏览器限制剪贴板写图，已自动为您下载 PNG','warn');
         }
       }, 'image/png');
     });
@@ -991,30 +996,30 @@ side 上传等待，能够显著降低用户的初次尝
     return `
       <div class="privacy-banner">
         <span style="display:inline-flex;align-items:center;gap:7px;font-weight:600">
-          ${ic('shield', 'sm')} 隐私安全承诺：图片仅在当前浏览器内存与 Canvas 中离线运算，0 字节网络请求，断网亦可正常使用
+          ${ic('shield', 'sm')} 图片只在当前浏览器处理，不会上传。
         </span>
-        <button type="button" class="chip demo-chip" id="spMockBtn">${ic('spark', 'sm')}重新载入模拟证件样张</button>
+        <button type="button" class="chip demo-chip" id="spMockBtn">${ic('spark', 'sm')}载入示例图片</button>
       </div>
 
       <div class="split-pane">
         <div style="display:flex;flex-direction:column;gap:13px">
           <div class="dropzone" id="spDropzone" tabindex="0" role="button" aria-label="选择或拖入本地图片">
             <input type="file" id="spFileInput" accept="image/png,image/jpeg,image/webp" hidden />
-            <div style="font-size:var(--fs-sm);font-weight:600;color:var(--ink)">${ic('image', 'sm')} 点击选择本地图片 / 拖拽至此 / 直接 Ctrl+V 粘贴</div>
-            <div style="font-size:var(--fs-xs);color:var(--ink-4);margin-top:4px">支持 JPG / PNG / WebP · 默认已载入模拟样张供直接测试</div>
+            <div style="font-size:var(--fs-sm);font-weight:600;color:var(--ink)">${ic('image', 'sm')} 选择图片，或拖放、粘贴到这里</div>
+            <div style="font-size:var(--fs-xs);color:var(--ink-4);margin-top:4px">支持 JPG、PNG 和 WebP</div>
           </div>
 
           <div class="card plain" style="padding:14px 16px;display:flex;flex-direction:column;gap:11px">
             <div class="bar">
               <label class="sw-label" style="font-weight:600;color:var(--ink)">
-                <input type="checkbox" id="spWmEnable" checked />开启满屏斜向防盗水印
+                <input type="checkbox" id="spWmEnable" checked />添加平铺水印
               </label>
               <label class="sw-label">
-                <input type="checkbox" id="spWmDate" checked />附带当天日期
+                <input type="checkbox" id="spWmDate" checked />附加日期
               </label>
             </div>
 
-            <input type="text" class="tk-input" id="spWmText" value="仅供 2026 网申资格审核使用 · 他用无效" placeholder="输入防盗水印文字…" />
+            <input type="text" class="tk-input" id="spWmText" aria-label="水印文字" value="仅供网申报名身份核验使用 · 他用无效" placeholder="输入防盗水印文字…" />
 
             <div class="preset-group">
               <button type="button" class="chip" data-sp-text="仅供入职背景调查核验 · 复印他用无效">入职背调</button>
@@ -1024,34 +1029,34 @@ side 上传等待，能够显著降低用户的初次尝
 
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
               <div class="ctrl-group">
-                <div class="ctrl-label"><span>水印不透明度</span><span class="val" id="spAlphaVal">24%</span></div>
-                <input type="range" class="tk-range" id="spAlpha" min="8" max="55" value="24" />
+                <div class="ctrl-label"><span>不透明度</span><span class="val" id="spAlphaVal">24%</span></div>
+                <input type="range" class="tk-range" id="spAlpha" aria-label="水印不透明度" min="8" max="55" value="24" />
               </div>
               <div class="ctrl-group">
-                <div class="ctrl-label"><span>平铺间距密度</span><span class="val" id="spGapVal">190px</span></div>
-                <input type="range" class="tk-range" id="spGap" min="120" max="300" value="190" />
+                <div class="ctrl-label"><span>水印间距</span><span class="val" id="spGapVal">190px</span></div>
+                <input type="range" class="tk-range" id="spGap" aria-label="水印间距" min="120" max="300" value="190" />
               </div>
             </div>
 
             <div class="preset-group">
-              <span class="lbl-c">水印配色：</span>
-              <button type="button" class="chip active" data-sp-color="28,35,48">深炭防伪灰</button>
-              <button type="button" class="chip" data-sp-color="255,255,255">半透纯白</button>
-              <button type="button" class="chip" data-sp-color="196,43,43">警示印章红</button>
-              <button type="button" class="chip" data-sp-color="49,87,182">极客钴蓝</button>
+              <span class="lbl-c">水印颜色</span>
+              <button type="button" class="chip active" data-sp-color="28,35,48"><span class="ink-chip" aria-hidden="true" style="background:rgb(28,35,48)"></span>深灰</button>
+              <button type="button" class="chip" data-sp-color="255,255,255"><span class="ink-chip" aria-hidden="true" style="background:rgb(255,255,255)"></span>白色</button>
+              <button type="button" class="chip" data-sp-color="196,43,43"><span class="ink-chip" aria-hidden="true" style="background:rgb(196,43,43)"></span>红色</button>
+              <button type="button" class="chip" data-sp-color="49,87,182"><span class="ink-chip" aria-hidden="true" style="background:rgb(49,87,182)"></span>蓝色</button>
             </div>
           </div>
 
           <div class="card plain" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px">
-            <div class="ctrl-label"><span style="color:var(--ink)">网申目标体积限制（二分法精准逼近）</span></div>
+            <div class="ctrl-label"><span style="color:var(--ink)">文件大小上限</span></div>
             <div class="preset-group">
-              <button type="button" class="chip" data-sp-kb="0">不限体积（高画质）</button>
+              <button type="button" class="chip" data-sp-kb="0">不限制</button>
               <button type="button" class="chip" data-sp-kb="500">≤ 500 KB</button>
-              <button type="button" class="chip active" data-sp-kb="200">≤ 200 KB（网申常用）</button>
-              <button type="button" class="chip" data-sp-kb="100">≤ 100 KB（严苛系统）</button>
+              <button type="button" class="chip active" data-sp-kb="200">≤ 200 KB</button>
+              <button type="button" class="chip" data-sp-kb="100">≤ 100 KB</button>
             </div>
 
-            <div class="ctrl-label" style="margin-top:4px"><span>尺寸规格预设</span></div>
+            <div class="ctrl-label" style="margin-top:4px"><span>输出尺寸</span></div>
             <div class="preset-group">
               <button type="button" class="chip active" data-sp-dim="orig">保持原图比例</button>
               <button type="button" class="chip" data-sp-dim="1280">限制长边 1280px</button>
@@ -1062,15 +1067,16 @@ side 上传等待，能够显著降低用户的初次尝
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px">
+          <div class="pane-head"><strong>图片预览</strong><span id="spSource">示例图片</span></div>
           <div class="safe-preview-box">
-            <canvas id="spPreviewCanvas"></canvas>
+            <canvas id="spPreviewCanvas" aria-label="处理后的图片预览"></canvas>
           </div>
           <div class="telemetry-bar">
-            <div class="telemetry-metrics" id="spMetrics">
+            <div class="telemetry-metrics" id="spMetrics" role="status" aria-atomic="true">
               <span>计算中…</span>
             </div>
             <div class="preset-group">
-              <button type="button" class="btn primary sm" id="spDownloadBtn">${ic('download', 'sm')}下载处理后图片</button>
+              <button type="button" class="btn primary sm" id="spDownloadBtn" disabled>${ic('download', 'sm')}下载 JPG</button>
             </div>
           </div>
         </div>
@@ -1161,6 +1167,16 @@ side 上传等待，能够显著降低用户的初次尝
     const alphaVal = document.getElementById('spAlphaVal');
     const gapVal = document.getElementById('spGapVal');
     const metricsEl = document.getElementById('spMetrics');
+    const download = document.getElementById('spDownloadBtn');
+    const sourceLabel = document.getElementById('spSource');
+    let sourceToken = 0;
+    let sourcePending = false;
+
+    function previewState(text) {
+      latestBlob = null;
+      download.disabled = true;
+      metricsEl.textContent = text;
+    }
 
     let srcImage = null; // HTMLImageElement or HTMLCanvasElement
     let origBytes = 0;
@@ -1248,15 +1264,19 @@ side 上传等待，能够显著降低用户的初次尝
     }
 
     async function processPipeline() {
-      if (!srcImage) return;
+      document.querySelectorAll('[data-sp-text]').forEach(button=>{
+        markChoice(button, wmEnable.checked && button.dataset.spText===wmText.value);
+      });
+      if (!srcImage || sourcePending) return;
       const myToken = ++jobToken;
+      previewState('正在处理图片…');
       alphaVal.textContent = `${alphaEl.value}%`;
       gapVal.textContent = `${gapEl.value}px`;
 
       let workCanvas = paintWorkingCanvas(1);
       const maxBytes = targetKb > 0 ? targetKb * 1024 : Infinity;
       let bestBlob = null;
-      let usedQuality = 0.92;
+      let usedQuality = 0.94;
 
       if (!isFinite(maxBytes)) {
         bestBlob = await canvasToBlobAsync(workCanvas, 'image/jpeg', 0.94);
@@ -1292,7 +1312,9 @@ side 上传等待，能够显著降低用户的初次尝
         }
       }
 
-      if (myToken !== jobToken || !bestBlob) return;
+      if (myToken !== jobToken) return;
+      if (!bestBlob) { previewState('图片导出失败，请更换图片或尺寸。'); return; }
+      download.disabled = false;
       latestBlob = bestBlob;
 
       previewCanvas.width = workCanvas.width;
@@ -1305,22 +1327,32 @@ side 上传等待，能够显著降低用户的初次尝
       const ratioTxt = origBytes > 0 && bestBlob.size < origBytes
         ? `(-${Math.round((1 - bestBlob.size / origBytes) * 100)}%)`
         : '';
-      const passBadge = targetKb > 0 && bestBlob.size <= targetKb * 1024
-        ? `<span style="color:var(--ok-ink)">✓ 符合 ≤${targetKb}KB 要求</span>`
-        : '';
-
+      const status = targetKb===0 ? '' : bestBlob.size <= maxBytes
+        ? `<span class="pass">${ic('check-sm','sm')} 符合 ${targetKb} KB 上限</span>`
+        : `<span class="warn">${ic('alert','sm')} 超出 ${targetKb} KB 上限</span>`;
       metricsEl.innerHTML = `
-        <span>原图参考 <b>${inKb} KB</b></span>
-        <span>处理后 <b>${outKb} KB</b> ${ratioTxt}</span>
-        <span>尺寸 <b>${workCanvas.width}×${workCanvas.height}</b></span>
-        <span>画质 <b>${Math.round(usedQuality * 100)}%</b></span>
-        ${passBadge}
+        <span class="key">处理后 <b>${outKb} KB</b><small>${ratioTxt}</small></span>
+        ${status}
+        <span>原图 ${inKb} KB</span>
+        <span>${workCanvas.width} × ${workCanvas.height} px</span>
+        <span>画质 ${Math.round(usedQuality * 100)}%</span>
       `;
     }
 
+    function startLoading(){
+      sourcePending=true;
+      jobToken++;
+      previewState('正在读取图片…');
+      return ++sourceToken;
+    }
+
     async function loadMockSample(notify) {
+      const token=startLoading();
       const mockCanvas = createMockCredentialCanvas(mockVariant++);
       const initBlob = await canvasToBlobAsync(mockCanvas, 'image/png', 1);
+      if(token!==sourceToken) return;
+      sourcePending=false;
+      sourceLabel.textContent='示例图片';
       origBytes = initBlob ? initBlob.size : 480 * 1024;
       srcImage = mockCanvas;
       await processPipeline();
@@ -1329,24 +1361,40 @@ side 上传等待，能够显著降低用户的初次尝
 
     function loadUserFile(file) {
       if (!file || !file.type.startsWith('image/')) {
-        toast('请选择 JPG / PNG / WebP 格式的图片文件');
+        toast('请选择 JPG / PNG / WebP 格式的图片文件','warn');
         return;
       }
-      origBytes = file.size;
+      const token=startLoading();
       const url = URL.createObjectURL(file);
       const img = new Image();
       img.onload = () => {
         URL.revokeObjectURL(url);
+        if(token!==sourceToken) return;
+        sourcePending=false;
+        origBytes = file.size;
+        sourceLabel.textContent='本机图片';
         srcImage = img;
         processPipeline();
         toast(`已本地载入图片：${file.name}`);
       };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        if(token!==sourceToken) return;
+        sourcePending=false;
+        if(srcImage) processPipeline();
+        else previewState('请重新选择图片');
+        toast('无法读取这张图片，请换一张重试。','warn');
+      };
       img.src = url;
     }
 
-    dropzone.addEventListener('click', () => fileInput.click());
+    dropzone.addEventListener('click', e => {if(e.target !== fileInput) fileInput.click();});
+    dropzone.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click();}
+    });
     fileInput.addEventListener('change', e => {
       if (e.target.files && e.target.files[0]) loadUserFile(e.target.files[0]);
+      e.target.value = "";
     });
     dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
     dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
@@ -1357,6 +1405,7 @@ side 上传等待，能够显著降低用户的初次尝
     });
 
     safePasteHandler = e => {
+      if(document.body.classList.contains('searching')||document.body.classList.contains('drawer-open')) return;
       const items = e.clipboardData && e.clipboardData.items;
       if (!items) return;
       for (const it of items) {
@@ -1382,7 +1431,7 @@ side 上传等待，能够显著降低用户的初次尝
     document.querySelectorAll('[data-sp-color]').forEach(btn => {
       btn.addEventListener('click', () => {
         wmRgb = btn.dataset.spColor;
-        document.querySelectorAll('[data-sp-color]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sp-color]').forEach(b => markChoice(b, b === btn));
         processPipeline();
       });
     });
@@ -1390,7 +1439,7 @@ side 上传等待，能够显著降低用户的初次尝
     document.querySelectorAll('[data-sp-kb]').forEach(btn => {
       btn.addEventListener('click', () => {
         targetKb = Number(btn.dataset.spKb);
-        document.querySelectorAll('[data-sp-kb]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sp-kb]').forEach(b => markChoice(b, b === btn));
         processPipeline();
       });
     });
@@ -1398,14 +1447,12 @@ side 上传等待，能够显著降低用户的初次尝
     document.querySelectorAll('[data-sp-dim]').forEach(btn => {
       btn.addEventListener('click', () => {
         dimMode = btn.dataset.spDim;
-        document.querySelectorAll('[data-sp-dim]').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-sp-dim]').forEach(b => markChoice(b, b === btn));
         processPipeline();
       });
     });
 
     document.getElementById('spMockBtn').addEventListener('click', () => loadMockSample(true));
-    const topDemo = document.getElementById('tkDemoTrigger');
-    if (topDemo) topDemo.onclick = () => loadMockSample(true);
 
     document.getElementById('spDownloadBtn').addEventListener('click', () => {
       if (!latestBlob) return;
@@ -1415,7 +1462,7 @@ side 上传等待，能够显著降低用户的初次尝
       a.download = `safepic-${targetKb ? targetKb + 'kb-' : ''}${Date.now()}.jpg`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast(`已下载处理后图片（${(latestBlob.size / 1024).toFixed(1)} KB）`);
+      toast(`已下载 JPG（${(latestBlob.size / 1024).toFixed(1)} KB）`);
     });
 
     loadMockSample(false);
@@ -1425,65 +1472,68 @@ side 上传等待，能够显著降低用户的初次尝
      TOOL 04 · FlowZone 深海白噪音混音与心流专注舱
      ========================================================================== */
   const FZ_TRACKS = [
-    { id: 'ocean', name: '🌊 深海潜流 (Deep Ocean)', defaultVol: 65, desc: '低频海浪涌动，与二进制游鱼同步呼吸' },
-    { id: 'rain',  name: '🌧️ 窗外夜雨 (Night Rain)',  defaultVol: 40, desc: '温润粉噪雨幕，屏蔽周围人声干扰' },
-    { id: 'fire',  name: '🔥 壁炉篝火 (Warm Hearth)', defaultVol: 0,  desc: '温暖木柴微响，适合深夜阅读写作' },
-    { id: 'alpha', name: '🧠 10Hz 心流波 (Alpha Binaural)', defaultVol: 20, desc: '双耳微频差纯音，辅助平稳进入专注态' }
+    { id: 'ocean', name: '深海潜流 (Deep Ocean)', desc: '低频海浪涌动，与二进制游鱼同步呼吸' },
+    { id: 'rain',  name: '窗外夜雨 (Night Rain)',  desc: '温润粉噪雨幕，屏蔽周围人声干扰' },
+    { id: 'fire',  name: '壁炉篝火 (Warm Hearth)',  desc: '温暖木柴微响，适合深夜阅读写作' },
+    { id: 'alpha', name: '双耳音 (10 Hz)', desc: '左右声道的频率相差 10 Hz' }
   ];
 
   const FZ_PRESETS = {
-    abyss: { label: '🐋 深海潜航预设', vols: { ocean: 75, rain: 20, fire: 0, alpha: 28 } },
-    study: { label: '☔ 雨夜自习室',   vols: { ocean: 15, rain: 72, fire: 38, alpha: 15 } },
-    hearth:{ label: '🔥 温暖篝火夜',   vols: { ocean: 10, rain: 25, fire: 78, alpha: 0 } }
+    abyss: { label: '深海潜航预设', vols: { ocean: 75, rain: 20, fire: 0, alpha: 28 } },
+    study: { label: '雨夜自习室',   vols: { ocean: 15, rain: 72, fire: 38, alpha: 15 } },
+    hearth:{ label: '温暖篝火夜',   vols: { ocean: 10, rain: 25, fire: 78, alpha: 0 } }
   };
 
   function markupFlowZone() {
     return `
       <div class="tool-toolbar">
         <div class="preset-group">
-          <span class="lbl-c">声景配方：</span>
-          <button type="button" class="chip active" data-fz-preset="abyss">🐋 深海潜航</button>
-          <button type="button" class="chip" data-fz-preset="study">☔ 雨夜自习室</button>
-          <button type="button" class="chip" data-fz-preset="hearth">🔥 温暖篝火夜</button>
+          <span class="lbl-c">环境预设</span>
+          <button type="button" class="chip active" data-fz-preset="abyss">深海潜航</button>
+          <button type="button" class="chip" data-fz-preset="study">雨夜自习室</button>
+          <button type="button" class="chip" data-fz-preset="hearth">温暖篝火夜</button>
         </div>
         <div class="preset-group">
-          <button type="button" class="chip demo-chip" id="fzEnterZenBtn">${ic('eye', 'sm')}🌌 开启深海全屏沉浸（联动游鱼背景）</button>
-          <button type="button" class="chip" id="fzPipBtn">${ic('term', 'sm')}悬浮小窗计时</button>
+          <button type="button" class="chip demo-chip" id="fzEnterZenBtn">${ic('eye', 'sm')}深海模式</button>
+          <button type="button" class="chip" id="fzPipBtn">${ic('term', 'sm')}小窗计时</button>
         </div>
       </div>
 
       <div class="fz-grid">
         <div class="fz-timer-card">
           <div class="preset-group" style="justify-content:center">
-            <button type="button" class="chip active" data-fz-min="25">25 分钟标准番茄</button>
-            <button type="button" class="chip" data-fz-min="45">45 分钟深度心流</button>
-            <button type="button" class="chip" data-fz-min="15">15 分钟轻启动</button>
-            <button type="button" class="chip demo-chip" data-fz-sec="10">⚡ 10 秒快速演示</button>
+            <button type="button" class="chip active" data-fz-min="25">25 分钟</button>
+            <button type="button" class="chip" data-fz-min="45">45 分钟</button>
+            <button type="button" class="chip" data-fz-min="15">15 分钟</button>
+            <button type="button" class="chip demo-chip" data-fz-sec="10">10 秒演示</button>
           </div>
 
-          <input type="text" class="tk-input" id="fzGoalInput" value="打磨个人作品集细节与简历投递" placeholder="写下当前这轮专注的唯一小目标…" style="text-align:center;max-width:360px" />
+          <input type="text" class="tk-input" id="fzGoalInput" aria-label="专注目标" value="" placeholder="这段时间想做什么？" style="text-align:center;max-width:360px" />
 
-          <div class="fz-clock" id="fzClockDisplay">25:00</div>
+          <div class="timer-readout">
+            <span class="timer-label" role="status" id="fzState">准备专注</span>
+            <div class="fz-clock" role="timer" aria-label="剩余时间" id="fzClockDisplay">25:00</div>
+          </div>
 
           <div class="fz-progress-ring" style="max-width:360px">
             <div class="fz-progress-bar" id="fzProgressBar" style="width:0%"></div>
           </div>
 
           <div class="btns" style="justify-content:center">
-            <button type="button" class="btn primary" id="fzStartBtn">${ic('play', 'sm')}开始专注 & 播放声景</button>
+            <button type="button" class="btn primary" id="fzStartBtn">${ic('play', 'sm')}开始专注并播放</button>
             <button type="button" class="btn ghost sm" id="fzResetBtn">${ic('refresh', 'sm')}重置</button>
-            <button type="button" class="btn ghost sm" id="fzReceiptNowBtn">🧾 打印心流小票</button>
+            <button type="button" class="btn ghost sm" id="fzReceiptNowBtn">生成小票</button>
           </div>
 
           <div style="font-size:var(--fs-xs);color:var(--ink-3)" id="fzStreakInfo">
-            本地累计完成专注：<b style="font-family:var(--mono);color:var(--ok-ink)">0</b> 次
+            已完成专注 <b style="font-family:var(--mono);color:var(--ok-ink)">0</b> 次
           </div>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px">
           <div class="bar">
-            <span class="sec-h">${ic('wave')} Web Audio 实时合成混音台（0 外部音频加载）</span>
-            <button type="button" class="chip" id="fzAudioToggle">${ic('play', 'sm')}单独试听环境音</button>
+            <span class="sec-h">${ic('wave')} 环境音</span>
+            <button type="button" class="chip" id="fzAudioToggle">${ic('play', 'sm')}试听环境音</button>
           </div>
 
           <div class="mixer-list">
@@ -1491,10 +1541,10 @@ side 上传等待，能够显著降低用户的初次尝
               <div class="mixer-track" id="fzTrackCard-${tr.id}">
                 <div class="mixer-head">
                   <span>${tr.name}</span>
-                  <span class="vol-txt" id="fzVolTxt-${tr.id}">${tr.defaultVol}%</span>
+                  <span class="vol-txt" id="fzVolTxt-${tr.id}">${FZ_PRESETS.abyss.vols[tr.id]}%</span>
                 </div>
-                <div style="font-size:11px;color:var(--ink-4)">${tr.desc}</div>
-                <input type="range" class="tk-range" data-fz-vol="${tr.id}" min="0" max="100" value="${tr.defaultVol}" />
+                <div style="font-size:13px;color:var(--ink-4)">${tr.desc}</div>
+                <input type="range" class="tk-range" data-fz-vol="${tr.id}" aria-label="${tr.name}音量" min="0" max="100" value="${FZ_PRESETS.abyss.vols[tr.id]}" />
               </div>
             `).join('')}
           </div>
@@ -1504,7 +1554,7 @@ side 上传等待，能够显著降低用户的初次尝
       <div class="receipt-modal" id="fzReceiptBox">
         <div class="receipt-paper" id="fzReceiptPaper"></div>
         <div class="preset-group">
-          <button type="button" class="btn primary sm" id="fzSaveReceiptPng">${ic('download', 'sm')}保存心流小票图片</button>
+          <button type="button" class="btn primary sm" id="fzSaveReceiptPng">${ic('download', 'sm')}保存小票图片</button>
           <button type="button" class="btn ghost sm" id="fzCloseReceipt">收起小票</button>
         </div>
       </div>
@@ -1512,14 +1562,14 @@ side 上传等待，能够显著降低用户的初次尝
   }
 
   /* Web Audio 合成器状态与计时状态管理 */
-  let audioState = null;
-  let fzInterval = 0;
-  let pipWin = null;
+  let disposeFlowZone = null;
 
-  function createSynthEngine() {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return null;
-    const ctx = new AudioCtx();
+  function closeAudio(ctx) {
+    if (!ctx || ctx.state === 'closed') return;
+    try { Promise.resolve(ctx.close()).catch(() => {}); } catch { /* Already closed */ }
+  }
+
+  function createSynthEngine(ctx) {
     const master = ctx.createGain();
     master.gain.value = 0.85;
     master.connect(ctx.destination);
@@ -1625,30 +1675,40 @@ side 上传等待，能够显著降低用户的初次尝
     oscL.start();
     oscR.start();
 
-    return { ctx, gains, playing: false };
+    return {
+      ctx, gains, master,
+      stop() {
+        for (const source of [oceanSrc, oceanLfo, rainSrc, fireSrc, oscL, oscR]) {
+          try { source.stop(); } catch { /* Already stopped */ }
+          source.disconnect();
+        }
+        master.disconnect();
+        Object.values(gains).forEach(gain => gain.disconnect());
+      }
+    };
   }
 
-  function playBellChime() {
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = (audioState && audioState.ctx) || new AudioCtx();
-      if (ctx.state === 'suspended') ctx.resume();
-      [523.25, 659.25, 783.99].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        const t0 = ctx.currentTime + idx * 0.14;
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
-        osc.connect(g);
-        g.connect(ctx.destination);
-        osc.start(t0);
-        osc.stop(t0 + 1.15);
-      });
-    } catch { /* Ignore audio errors */ }
+  // The last note owns cleanup. The timeout also covers blocked/interrupted playback.
+  function playBellChime(ctx, done) {
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const t0 = ctx.currentTime + idx * 0.14;
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.1);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.onended = () => {
+        osc.disconnect();
+        g.disconnect();
+        if (idx === 2) done();
+      };
+      osc.start(t0);
+      osc.stop(t0 + 1.15);
+    });
   }
 
   function exitZenMode() {
@@ -1658,20 +1718,12 @@ side 上传等待，能够显著降低用户的初次尝
   }
 
   function stopFlowZoneResources() {
-    clearInterval(fzInterval);
-    fzInterval = 0;
-    exitZenMode();
-    if (pipWin && !pipWin.closed) {
-      try { pipWin.close(); } catch { /* Ignore */ }
-    }
-    pipWin = null;
-    if (audioState && audioState.ctx) {
-      try { audioState.ctx.close(); } catch { /* Ignore */ }
-    }
-    audioState = null;
+    if (disposeFlowZone) disposeFlowZone();
+    disposeFlowZone = null;
   }
 
   function mountFlowZone() {
+    stopFlowZoneResources();
     const clockEl = document.getElementById('fzClockDisplay');
     const progEl = document.getElementById('fzProgressBar');
     const startBtn = document.getElementById('fzStartBtn');
@@ -1681,18 +1733,29 @@ side 上传等待，能够显著降低用户的初次尝
     const receiptBox = document.getElementById('fzReceiptBox');
     const receiptPaper = document.getElementById('fzReceiptPaper');
 
-    let totalSeconds = 25 * 60;
-    let remainSeconds = totalSeconds;
-    let running = false;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioState = null;
+    let bellCtx = null;
+    let bellTimeout = 0;
     let audioEnabled = false;
-    const volumes = { ocean: 65, rain: 40, fire: 0, alpha: 20 };
+    let resumeSound = true;
+    let pipWin = null;
+    let pageAway = false;
+    let disposed = false;
+    let totalSeconds = 25 * 60;
+    let remainingMs = totalSeconds * 1000;
+    let deadline = 0; // Epoch milliseconds. Zero means idle, paused or finished.
+    let roundId = null;
+    let timer = 0;
+    const volumes = { ...FZ_PRESETS.abyss.vols };
 
     function readStats() {
       try {
-        return JSON.parse(localStorage.getItem('litekit-flow-stats') || '{"count":0,"mins":0}');
-      } catch {
-        return { count: 0, mins: 0 };
-      }
+        const st = JSON.parse(localStorage.getItem('litekit-flow-stats'));
+        if (Number.isSafeInteger(st?.count) && st.count >= 0 &&
+            Number.isSafeInteger(st.mins) && st.mins >= 0) return st;
+      } catch { /* Storage may be unavailable. */ }
+      return { count: 0, mins: 0 };
     }
     function saveStats(st) {
       try { localStorage.setItem('litekit-flow-stats', JSON.stringify(st)); } catch { /* Optional */ }
@@ -1700,7 +1763,7 @@ side 上传等待，能够显著降低用户的初次尝
 
     function refreshStreakText() {
       const st = readStats();
-      streakEl.innerHTML = `本地累计完成专注：<b style="font-family:var(--mono);color:var(--ok-ink)">${st.count}</b> 次 · 共 <b style="font-family:var(--mono);color:var(--accent-ink)">${st.mins}</b> 分钟`;
+      streakEl.innerHTML = `已完成专注 <b style="font-family:var(--mono);color:var(--ok-ink)">${st.count}</b> 次 · 共 <b style="font-family:var(--mono);color:var(--accent-ink)">${st.mins}</b> 分钟`;
     }
 
     function fmtClock(sec) {
@@ -1709,7 +1772,49 @@ side 上传等待，能够显著降低用户的初次尝
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
-    function syncAudioGains() {
+    function stopBell() {
+      clearTimeout(bellTimeout);
+      closeAudio(bellCtx);
+      bellCtx = null;
+    }
+
+    function releaseSynth() {
+      const engine = audioState;
+      audioState = null;
+      if (!engine) return;
+      clearTimeout(engine.resumeTimer);
+      try { engine.stop(); } finally { closeAudio(engine.ctx); }
+    }
+
+    function ringBell() {
+      stopBell();
+      if (!AudioCtx || pageAway) return;
+      // Reuse an already unlocked context. Never create a synth just to turn it off.
+      const engine = audioState;
+      audioState = null;
+      try {
+        if (engine) {
+          clearTimeout(engine.resumeTimer);
+          bellCtx = engine.ctx;
+          engine.stop();
+        } else {
+          if (document.hidden) return;
+          bellCtx = new AudioCtx();
+        }
+        const ctx = bellCtx;
+        const done = () => { if (bellCtx === ctx) stopBell(); };
+        bellTimeout = setTimeout(done, 2500);
+        if (ctx.state !== 'running') Promise.resolve(ctx.resume()).catch(done);
+        playBellChime(ctx, done);
+      } catch { stopBell(); }
+    }
+
+    function updateAudioUI() {
+      document.querySelectorAll('[data-fz-preset]').forEach(b=>{
+        const settings=FZ_PRESETS[b.dataset.fzPreset].vols;
+        markChoice(b,FZ_TRACKS.every(t=>settings[t.id]===volumes[t.id]));
+      });
+      audioBtn.setAttribute('aria-pressed', String(audioEnabled));
       FZ_TRACKS.forEach(tr => {
         const v = volumes[tr.id] || 0;
         const card = document.getElementById(`fzTrackCard-${tr.id}`);
@@ -1717,35 +1822,69 @@ side 上传等待，能够显著降低用户的初次尝
         if (txt) txt.textContent = `${v}%`;
         if (card) card.classList.toggle('playing', audioEnabled && v > 0);
       });
-
-      if (!audioState) return;
-      const now = audioState.ctx.currentTime;
-      const scaleMap = { ocean: 0.55, rain: 0.42, fire: 0.48, alpha: 0.08 };
-      FZ_TRACKS.forEach(tr => {
-        const target = audioEnabled ? (volumes[tr.id] / 100) * scaleMap[tr.id] : 0;
-        audioState.gains[tr.id].gain.setTargetAtTime(target, now, 0.08);
-      });
-
-      if (audioBtn) {
-        audioBtn.innerHTML = audioEnabled
-          ? `${ic('pause', 'sm')}暂停环境音`
-          : `${ic('play', 'sm')}单独试听环境音`;
-      }
+      audioBtn.innerHTML = audioEnabled
+        ? `${ic('pause', 'sm')}暂停环境音`
+        : `${ic('play', 'sm')}试听环境音`;
     }
 
-    function ensureAudioStarted(turnOn) {
-      if (!audioState) audioState = createSynthEngine();
-      if (audioState && audioState.ctx.state === 'suspended') {
-        audioState.ctx.resume();
+    function audioUnavailable() {
+      audioEnabled = false;
+      releaseSynth();
+      updateAudioUI();
+      toast('环境音暂不可用，可点击试听重试，计时不受影响','warn');
+    }
+
+    function syncAudioGains() {
+      updateAudioUI();
+      if (!audioEnabled || pageAway || !Object.values(volumes).some(v => v > 0)) {
+        releaseSynth();
+        return;
       }
-      audioEnabled = turnOn;
+      stopBell();
+      try {
+        if (audioState?.ctx.state === 'closed') releaseSynth();
+        if (!audioState) {
+          const ctx = new AudioCtx();
+          try { audioState = createSynthEngine(ctx); }
+          catch (error) { closeAudio(ctx); throw error; }
+        }
+        const engine = audioState;
+        const { ctx, gains, master } = engine;
+        if (ctx.state !== 'running' && !engine.resumeTimer) {
+          // Autoplay policy may leave resume() pending until another gesture.
+          const failed = () => { if (audioState === engine) audioUnavailable(); };
+          engine.resumeTimer = setTimeout(failed, 3000);
+          Promise.resolve(ctx.resume()).then(() => {
+            clearTimeout(engine.resumeTimer);
+            engine.resumeTimer = 0;
+          }, failed);
+        }
+        const now = ctx.currentTime;
+        const scaleMap = { ocean: 0.55, rain: 0.42, fire: 0.48, alpha: 0.08 };
+        FZ_TRACKS.forEach(tr => {
+          const target = (volumes[tr.id] / 100) * scaleMap[tr.id];
+          gains[tr.id].gain.setTargetAtTime(target, now, 0.08);
+        });
+        // Silence at the deadline even if the JS callback is throttled.
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(0.85, now);
+        if (deadline) master.gain.setValueAtTime(0, now + Math.max(0, deadline - Date.now()) / 1000);
+      } catch { audioUnavailable(); }
+    }
+
+    function setAudio(enabled) {
+      audioEnabled = enabled;
       syncAudioGains();
     }
 
+    function secondsLeft() {
+      return Math.ceil(remainingMs / 1000);
+    }
+
     function updateClockUI() {
-      const str = fmtClock(remainSeconds);
+      const str = fmtClock(secondsLeft());
       clockEl.textContent = str;
-      const pct = totalSeconds > 0 ? Math.min(100, ((totalSeconds - remainSeconds) / totalSeconds) * 100) : 0;
+      const pct = totalSeconds > 0 ? Math.min(100, (1 - remainingMs / (totalSeconds * 1000)) * 100) : 0;
       progEl.style.width = `${pct.toFixed(1)}%`;
 
       const zenClock = document.getElementById('zenClockVal');
@@ -1762,78 +1901,247 @@ side 上传等待，能够显著降低用户的初次尝
       const st = readStats();
       const mixLines = FZ_TRACKS
         .filter(t => volumes[t.id] > 0)
-        .map(t => `${t.name.slice(2).trim().padEnd(22, ' ')} ${String(volumes[t.id]).padStart(3, ' ')}%`)
+        .map(t => `${t.name.trim().padEnd(22, ' ')} ${String(volumes[t.id]).padStart(3, ' ')}%`)
         .join('<br>') || '静音专注模式 (Pure Silence)     100%';
 
       receiptPaper.innerHTML = `
         <div style="text-align:center;font-weight:700;font-size:15px;letter-spacing:.06em">LITEKIT · FLOWZONE</div>
-        <div style="text-align:center;color:#57606a;font-size:11px">深海心流舱 · 专注结账小票</div>
+        <div style="text-align:center;color:#57606a;font-size:13px">深海心流舱 · 专注结账小票</div>
         <hr/>
         <div>单号：#FZ-${String(Date.now()).slice(-6)}</div>
         <div>时间：${ts}</div>
         <div>专注事项：<b>${esc(goalInput.value.trim() || '沉浸心流任务')}</b></div>
         <hr/>
         <div style="font-weight:700;margin-bottom:3px">环境声景配方 (SOUNDSCAPE MIX)</div>
-        <div style="white-space:pre-wrap;font-size:11px">${mixLines}</div>
+        <div style="white-space:pre-wrap;font-size:13px">${mixLines}</div>
         <hr/>
         <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700">
           <span>本轮结算时长</span>
           <span>${esc(completedMinutesLabel)}</span>
         </div>
-        <div style="display:flex;justify-content:space-between;color:#57606a;font-size:11px;margin-top:3px">
+        <div style="display:flex;justify-content:space-between;color:#57606a;font-size:13px;margin-top:3px">
           <span>历史累计专注</span>
           <span>${st.count} 次 / ${st.mins} min</span>
         </div>
         <hr/>
-        <div style="text-align:center;font-size:11px;color:#57606a">“保持专注，每次微小的推进都算数”<br>asdas2345.asia/#/tool/flowzone</div>
+        <div style="text-align:center;font-size:13px;color:#57606a">“保持专注，每次微小的推进都算数”<br>asdas2345.asia/#/tool/flowzone</div>
       `;
       receiptBox.classList.add('show');
     }
 
-    function setRunning(nextRun) {
-      running = nextRun;
-      clearInterval(fzInterval);
-      if (running) {
-        ensureAudioStarted(true);
-        startBtn.innerHTML = `${ic('pause', 'sm')}暂停专注`;
-        fzInterval = setInterval(() => {
-          remainSeconds = Math.max(0, remainSeconds - 1);
-          updateClockUI();
-          if (remainSeconds <= 0) {
-            setRunning(false);
-            ensureAudioStarted(false);
-            exitZenMode();
-            playBellChime();
-            const addMin = Math.max(1, Math.round(totalSeconds / 60));
-            const st = readStats();
-            st.count += 1;
-            st.mins += addMin;
-            saveStats(st);
-            refreshStreakText();
-            renderReceipt(totalSeconds < 60 ? `${totalSeconds} 秒 (快速体验)` : `${addMin} 分钟`);
-            toast('🎉 专注完成！已为您打印今日心流小票');
-          }
-        }, 1000);
-      } else {
-        startBtn.innerHTML = `${ic('play', 'sm')}${remainSeconds < totalSeconds && remainSeconds > 0 ? '继续专注' : '开始专注 & 播放声景'}`;
+    const roundKey = 'litekit-flow-round';
+    function saveRound() {
+      try {
+        if (!roundId) sessionStorage.removeItem(roundKey);
+        else sessionStorage.setItem(roundKey, JSON.stringify({
+          roundId, totalSeconds, deadline, remainingMs, volumes, goal: goalInput.value,
+          sound: deadline ? audioEnabled : resumeSound
+        }));
+      } catch { /* Private mode: in-memory timing still works. */ }
+    }
+
+    function restoreRound() {
+      let saved;
+      try { saved = JSON.parse(sessionStorage.getItem(roundKey)); } catch { return; }
+      if (!saved) return;
+      const selected = Array.from(durationButtons).find(btn => durationOf(btn) === saved.totalSeconds);
+      if (!selected || typeof saved.roundId !== 'string' || !saved.roundId ||
+          saved.roundId === readStats().lastRoundId ||
+          !Number.isSafeInteger(saved.deadline) || saved.deadline < 0 ||
+          !Number.isSafeInteger(saved.remainingMs) || saved.remainingMs <= 0 ||
+          saved.remainingMs > saved.totalSeconds * 1000) {
+        saveRound();
+        return;
+      }
+      roundId = saved.roundId;
+      totalSeconds = saved.totalSeconds;
+      remainingMs = saved.remainingMs;
+      deadline = saved.deadline;
+      resumeSound = saved.sound === true;
+      durationButtons.forEach(b => markChoice(b, b === selected));
+      if (typeof saved.goal === 'string') goalInput.value = saved.goal;
+      document.querySelectorAll('[data-fz-vol]').forEach(slider => {
+        const id = slider.dataset.fzVol;
+        const v = saved.volumes?.[id];
+        if (Number.isInteger(v) && v >= 0 && v <= 100) {
+          volumes[id] = v;
+          slider.value = String(v);
+        }
+      });
+      audioEnabled = !!deadline && resumeSound;
+      updateStartButton();
+      updateAudioUI();
+      if (!deadline) updateClockUI();
+      else if (!syncClock() && audioEnabled && !document.hidden) syncAudioGains();
+    }
+
+    function updateStartButton() {
+      const label = document.getElementById('fzState');
+      const state = deadline ? 'running' : roundId ? 'paused' : remainingMs ? 'ready' : 'done';
+      label.dataset.state = state;
+      label.textContent = {running:'专注中', paused:'已暂停', ready:'准备专注', done:'本轮已完成'}[state];
+      startBtn.innerHTML = deadline
+        ? `${ic('pause', 'sm')}暂停专注`
+        : `${ic('play', 'sm')}${roundId ? '继续专注' : '开始专注并播放'}`;
+    }
+
+    function cancelTick() {
+      clearTimeout(timer);
+      timer = 0;
+    }
+
+    function finishRound() {
+      if (!deadline || !roundId) return;
+      // Commit the transition before storage, UI and audio can trigger other events.
+      const completedId = roundId;
+      deadline = 0;
+      roundId = null;
+      remainingMs = 0;
+      cancelTick();
+      saveRound();
+      updateClockUI();
+      updateStartButton();
+      exitZenMode();
+      audioEnabled = false;
+      updateAudioUI();
+      const st = readStats();
+      if (st.lastRoundId === completedId) {
+        releaseSynth();
+        refreshStreakText();
+        return;
+      }
+      // Keep the original accounting rule, including the 10-second demo.
+      const addMin = Math.max(1, Math.round(totalSeconds / 60));
+      st.count += 1;
+      st.mins += addMin;
+      st.lastRoundId = completedId;
+      saveStats(st);
+      refreshStreakText();
+      renderReceipt(totalSeconds < 60 ? `${totalSeconds} 秒 (快速体验)` : `${addMin} 分钟`);
+      toast('专注已完成，小票已生成');
+      ringBell();
+    }
+
+    // Returns true only when this call consumed the current round.
+    function syncClock() {
+      cancelTick();
+      if (disposed || !deadline || pageAway) return false;
+      remainingMs = Math.max(0, Math.min(totalSeconds * 1000, deadline - Date.now()));
+      if (!remainingMs) {
+        finishRound();
+        return true;
+      }
+      updateClockUI();
+      // Wake on the next displayed second, or only at expiry when nobody sees the clock.
+      const visible = !document.hidden || (pipWin && !pipWin.closed);
+      const delay = visible ? (remainingMs % 1000 || 1000) : remainingMs;
+      timer = setTimeout(syncClock, delay);
+      return false;
+    }
+
+    function startRound() {
+      if (deadline || disposed) return;
+      if (!roundId) {
+        remainingMs = totalSeconds * 1000;
+        roundId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        resumeSound = true;
+      }
+      stopBell();
+      receiptBox.classList.remove('show');
+      deadline = Date.now() + remainingMs;
+      updateStartButton();
+      setAudio(resumeSound || audioEnabled);
+      saveRound();
+      syncClock();
+    }
+
+    function pauseRound() {
+      if (!deadline || syncClock()) return;
+      cancelTick();
+      deadline = 0; // Freeze the exact milliseconds, including the partial second.
+      resumeSound = audioEnabled;
+      setAudio(false);
+      updateStartButton();
+      saveRound();
+    }
+
+    function resetRound(seconds) {
+      cancelTick();
+      deadline = 0;
+      roundId = null;
+      totalSeconds = seconds;
+      remainingMs = totalSeconds * 1000;
+      saveRound();
+      stopBell();
+      setAudio(false);
+      receiptBox.classList.remove('show');
+      updateStartButton();
+      updateClockUI();
+    }
+
+    function onVisibility() {
+      if (pageAway || disposed || syncClock()) return;
+      if (document.hidden) {
+        if (roundId) saveRound();
+      } else if (audioEnabled) {
+        syncAudioGains();
       }
     }
 
+    function closePip() {
+      const win = pipWin;
+      pipWin = null;
+      if (win && !win.closed) {
+        try { win.close(); } catch { /* Already closed */ }
+      }
+    }
+
+    function onPageHide() {
+      pageAway = true;
+      cancelTick();
+      if (roundId) saveRound();
+      stopBell();
+      releaseSynth();
+      closePip();
+    }
+
+    function onPageShow() {
+      pageAway = false;
+      onVisibility();
+    }
+
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('focus', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+    window.addEventListener('pagehide', onPageHide);
+    disposeFlowZone = () => {
+      disposed = true;
+      roundId = null;
+      deadline = 0;
+      saveRound();
+      onPageHide();
+      exitZenMode();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('focus', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+
     startBtn.addEventListener('click', () => {
-      if (remainSeconds <= 0) remainSeconds = totalSeconds;
-      setRunning(!running);
+      if (deadline) pauseRound();
+      else startRound();
     });
 
-    document.getElementById('fzResetBtn').addEventListener('click', () => {
-      setRunning(false);
-      ensureAudioStarted(false);
-      remainSeconds = totalSeconds;
-      updateClockUI();
-    });
+    document.getElementById('fzResetBtn').addEventListener('click', () => resetRound(totalSeconds));
 
     audioBtn.addEventListener('click', () => {
-      ensureAudioStarted(!audioEnabled);
-      toast(audioEnabled ? 'Web Audio 实时环境音已开启' : '环境音已暂停');
+      const enable = !audioEnabled;
+      setAudio(enable);
+      if (roundId) {
+        resumeSound = audioEnabled;
+        saveRound();
+      }
+      if (!enable || audioEnabled) toast(audioEnabled ? '已播放环境音' : '环境音已暂停');
     });
 
     document.querySelectorAll('[data-fz-vol]').forEach(slider => {
@@ -1847,34 +2155,36 @@ side 上传等待，能够显著降低用户的初次尝
       btn.addEventListener('click', () => {
         const p = FZ_PRESETS[btn.dataset.fzPreset];
         if (!p) return;
-        document.querySelectorAll('[data-fz-preset]').forEach(b => b.classList.toggle('active', b === btn));
         Object.entries(p.vols).forEach(([k, v]) => {
           volumes[k] = v;
           const sl = document.querySelector(`[data-fz-vol="${k}"]`);
           if (sl) sl.value = String(v);
         });
-        ensureAudioStarted(true);
-        toast(`已切换并播放「${p.label}」`);
+        setAudio(true);
+        if (audioEnabled) toast(`已切换并播放「${p.label}」`);
       });
     });
 
-    document.querySelectorAll('[data-fz-min], [data-fz-sec]').forEach(btn => {
+    const durationButtons = document.querySelectorAll('[data-fz-min], [data-fz-sec]');
+    function durationOf(btn) {
+      return btn.dataset.fzSec ? Number(btn.dataset.fzSec) : Number(btn.dataset.fzMin) * 60;
+    }
+    durationButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        setRunning(false);
-        document.querySelectorAll('[data-fz-min], [data-fz-sec]').forEach(b => b.classList.toggle('active', b === btn));
-        totalSeconds = btn.dataset.fzSec ? Number(btn.dataset.fzSec) : Number(btn.dataset.fzMin) * 60;
-        remainSeconds = totalSeconds;
-        updateClockUI();
+        durationButtons.forEach(b => markChoice(b, b === btn));
+        resetRound(durationOf(btn));
         if (btn.dataset.fzSec) {
-          setRunning(true);
-          toast('已启动 10 秒快速体验倒计时与深海声景');
+          startRound();
+          if (audioEnabled) toast('已启动 10 秒演示');
         }
       });
     });
 
     /* 开启深海全屏沉浸模式（直接凸显全站 binary-ocean 二进制游鱼背景） */
     function enterZenOcean() {
-      if (!running) setRunning(true);
+      if (deadline) {
+        if (syncClock()) return;
+      } else startRound();
       // 确保背景游鱼处于播放态
       const oceanToggle = document.getElementById('ocean-toggle');
       if (oceanToggle && oceanToggle.classList.contains('is-paused')) {
@@ -1886,11 +2196,11 @@ side 上传等待，能够显著降低用户的初次尝
       hud.className = 'zen-hud';
       hud.innerHTML = `
         <div class="zen-capsule">
-          <span class="tag doing"><span class="d"></span>0101 · 深海游鱼沉浸专注中</span>
+          <span class="tag doing"><span class="d"></span>深海专注</span>
           <div style="font-size:var(--fs-sm);color:var(--ink-2)">${esc(goalInput.value.trim() || '保持心流专注')}</div>
-          <div class="fz-clock" id="zenClockVal">${fmtClock(remainSeconds)}</div>
+          <div class="fz-clock" id="zenClockVal">${fmtClock(secondsLeft())}</div>
           <div style="font-size:var(--fs-xs);color:var(--ink-4)">按 ESC 键或点击下方按钮随时返回工作台</div>
-          <button type="button" class="btn ghost sm" id="zenExitBtn">退出全屏深海沉浸</button>
+          <button type="button" class="btn ghost sm" id="zenExitBtn">退出深海模式</button>
         </div>
       `;
       document.body.appendChild(hud);
@@ -1900,37 +2210,41 @@ side 上传等待，能够显著降低用户的初次尝
 
     document.getElementById('fzEnterZenBtn').addEventListener('click', enterZenOcean);
 
-    const triggerFastDemo = () => {
-      const fastBtn = document.querySelector('[data-fz-sec="10"]');
-      if (fastBtn) fastBtn.click();
-    };
-    const topDemo = document.getElementById('tkDemoTrigger');
-    if (topDemo) topDemo.onclick = triggerFastDemo;
-
     /* 浏览器画中画悬浮窗 PiP */
     document.getElementById('fzPipBtn').addEventListener('click', async () => {
+      const requestedRound = roundId;
       if ('documentPictureInPicture' in window) {
         try {
-          pipWin = await window.documentPictureInPicture.requestWindow({ width: 300, height: 170 });
+          const win = await window.documentPictureInPicture.requestWindow({ width: 300, height: 170 });
+          if (disposed || pageAway || requestedRound !== roundId) { win.close(); return; }
+          pipWin = win;
+          win.addEventListener('pagehide', () => {
+            if (pipWin !== win) return;
+            pipWin = null;
+            syncClock();
+          }, { once: true });
           pipWin.document.body.style.cssText = 'margin:0;background:#0a0d14;color:#f1f8fa;font-family:ui-monospace,Consolas,monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:6px;text-align:center;';
           pipWin.document.body.innerHTML = `
-            <div style="font-size:11px;color:#93c5fd;padding:0 12px">${esc(goalInput.value.trim() || 'FlowZone 专注中')}</div>
-            <div id="pipClock" style="font-size:42px;font-weight:700">${fmtClock(remainSeconds)}</div>
-            <div style="font-size:11px;color:#94a3b8">LiteKit · 深海心流舱</div>
+            <div style="font-size:13px;color:#93c5fd;padding:0 12px">${esc(goalInput.value.trim() || 'FlowZone 专注中')}</div>
+            <div id="pipClock" style="font-size:42px;font-weight:700">${fmtClock(secondsLeft())}</div>
+            <div style="font-size:13px;color:#94a3b8">LiteKit · 深海心流舱</div>
           `;
-          if (!running) setRunning(true);
-          toast('已开启桌面悬浮小窗计时');
+          if (!deadline) startRound();
+          else syncClock();
+          toast('已开启桌面小窗计时');
           return;
         } catch { /* Fall through to zen hint */ }
       }
+      if (disposed || pageAway || requestedRound !== roundId) return;
       enterZenOcean();
-      toast('当前环境不支持独立小窗，已为您切换至深海沉浸视图');
+      toast('当前环境不支持独立小窗，已为您切换至深海沉浸视图','warn');
     });
 
     /* 心流小票生成与 PNG 导出 */
     document.getElementById('fzReceiptNowBtn').addEventListener('click', () => {
-      const elapsedMin = Math.max(1, Math.round((totalSeconds - remainSeconds) / 60) || Math.round(totalSeconds / 60));
-      renderReceipt(`${elapsedMin} 分钟`);
+      if (deadline && syncClock()) return;
+      const elapsed = Math.floor((totalSeconds * 1000 - remainingMs) / 1000);
+      renderReceipt(elapsed < 60 ? `${elapsed} 秒` : `${Math.round(elapsed / 60)} 分钟`);
       receiptBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
 
@@ -1976,8 +2290,10 @@ side 上传等待，能够显著降低用户的初次尝
     });
 
     refreshStreakText();
-    syncAudioGains();
+    updateAudioUI();
     updateClockUI();
+    updateStartButton();
+    restoreRound();
   }
 
   /* ---------------- 4. 统一挂载与卸载生命周期 ---------------- */
@@ -1991,6 +2307,9 @@ side 上传等待，能够显著降低用户的初次尝
       });
     }
 
+    const choices = ['cp-preset','sc-theme','sc-ratio','sp-text','sp-color','sp-kb','sp-dim','fz-preset','fz-min','fz-sec'];
+    const controlSelector = choices.map(a => '[data-' + a + ']').join(',');
+    document.querySelectorAll(controlSelector).forEach(b => markChoice(b,b.classList.contains('active')));
     switch (String(id || '').toLowerCase()) {
       case 'cleanpaste': mountCleanPaste(); break;
       case 'snapcard':   mountSnapCard();   break;

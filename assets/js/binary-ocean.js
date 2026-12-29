@@ -2,7 +2,6 @@
   const backdrop = document.getElementById('ocean-backdrop');
   if (!backdrop) return;
 
-  const main = document.getElementById('main');
   const toggle = document.getElementById('ocean-toggle');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const motionPreference = 'binary-ocean-paused';
@@ -21,11 +20,6 @@
     ['0001000', '0011000', '0101000', '0001000', '0001000', '0001000', '0001000', '0001000', '0111110']
   ];
   // Each orbit stores normalized center, radii, relative size and phase.
-  const previewOrbits = [
-    [.46, .33, .14, .12, 1, .65],
-    [.73, .64, .14, .12, .70, 2.1],
-    [.28, .70, .12, .10, .58, 4.6]
-  ];
   const backdropOrbits = [
     [.34, .26, .13, .14, 1, 2.75],
     [.68, .55, .13, .14, .72, 4.2],
@@ -115,13 +109,13 @@
     context.globalAlpha = 1;
   }
 
-  function createScene(canvas, isBackdrop) {
+  function createScene(canvas) {
     const context = canvas.getContext('2d');
-    return context && { canvas, context, isBackdrop, width: 0, height: 0, cell: 8, dpr: 0, dots: [] };
+    return context && { canvas, context, width: 0, height: 0, cell: 8, dpr: 0, dots: [] };
   }
 
   function resizeScene(scene) {
-    const { canvas, context, isBackdrop } = scene;
+    const { canvas, context } = scene;
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -130,7 +124,7 @@
     scene.width = width;
     scene.height = height;
     scene.dpr = dpr;
-    scene.cell = isBackdrop ? Math.max(10, Math.min(13, Math.round(width / 110))) : 10;
+    scene.cell = Math.max(10, Math.min(13, Math.round(width / 110)));
     canvas.width = Math.ceil(width * dpr);
     canvas.height = Math.ceil(height * dpr);
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -138,7 +132,7 @@
     scene.sprite = makeTileAtlas(scene.cell, dpr);
 
     scene.dots = [];
-    const spacing = isBackdrop ? 19 : 14;
+    const spacing = 19;
     for (let row = 0; row * spacing < height; row++) {
       for (let column = 0; column * spacing < width; column++) {
         const grain = noise(column, row);
@@ -154,7 +148,7 @@
 
   function drawScene(scene, time) {
     resizeScene(scene);
-    const { context, width, height, dots, isBackdrop } = scene;
+    const { context, width, height, dots } = scene;
     if (!width || !height) return;
 
     context.clearRect(0, 0, width, height);
@@ -163,11 +157,8 @@
       context.fillRect(dot.x, dot.y, 1, 1);
     }
 
-    const length = isBackdrop
-      ? Math.min(width * .70, height * .62, 442)
-      : Math.min(width * .70, height * .98, 335);
-    const orbits = isBackdrop ? backdropOrbits : previewOrbits;
-    for (const [cx, cy, rx, ry, scale, phase] of orbits) {
+    const length = Math.min(width * .70, height * .62, 442);
+    for (const [cx, cy, rx, ry, scale, phase] of backdropOrbits) {
       const theta = phase + time * (.22 + scale * .07);
       const x = width * (cx + rx * Math.cos(theta));
       const y = height * (cy + ry * Math.sin(theta));
@@ -176,10 +167,9 @@
     }
   }
 
-  const outerScene = createScene(backdrop, true);
+  const outerScene = createScene(backdrop);
   if (!outerScene) return;
 
-  let heroScene;
   let frame = 0;
   let time = 0;
   let last = 0;
@@ -188,12 +178,11 @@
 
   function paint() {
     drawScene(outerScene, time);
-    if (heroScene) drawScene(heroScene, time);
   }
 
   function tick(now) {
     if (!last) last = now;
-    if (now - last >= 33) {
+    if (now - last >= 48) {
       time += Math.min(now - last, 100) / 1000;
       last = now;
       paint();
@@ -215,11 +204,6 @@
     if (!paused && !reducedMotion.matches && !document.hidden) frame = requestAnimationFrame(tick);
   }
 
-  function connectHero() {
-    const canvas = main.querySelector('.ocean-preview');
-    heroScene = canvas && createScene(canvas, false);
-  }
-
   if (toggle) {
     toggle.addEventListener('click', () => {
       paused = !paused;
@@ -231,12 +215,5 @@
   if (reducedMotion.addEventListener) reducedMotion.addEventListener('change', updateMotion);
   else reducedMotion.addListener(updateMotion);
   window.addEventListener('resize', paint);
-  if (main) {
-    connectHero();
-    new MutationObserver(() => {
-      connectHero();
-      paint();
-    }).observe(main, { childList: true });
-  }
   updateMotion();
 })();
